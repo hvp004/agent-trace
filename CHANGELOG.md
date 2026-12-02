@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (step 3: HTML waterfall)
+- `/agent-trace:trace --html [PATH]` (`scripts/waterfall_html.py`): one self-contained, offline page per session, written to `~/.claude/agent-trace/<session>.html` by default.
+  - Turn rows form a duration bar chart; inside a turn, bars use that turn's own timeline.
+  - Critical path, computed per turn and continuing into sub-agents.
+  - Filters: kind, errors only, critical path only, skill, MCP server, name search. Expand / collapse all.
+  - A detail panel, the slowest turns, and the 10 most expensive requests (click to jump). `#turn=N` deep links.
+  - Dark by default with a light toggle, readable at phone width.
+- README screenshots (`docs/images/waterfall-dark.png`, `-light.png`).
+
 ### Added (step 2: rollups)
 - `/agent-trace:rollup` (`scripts/rollup.py`): rollups per skill, plugin, MCP server, sub-agent, model and tool over the last N days (this folder or `--all-projects`). Each row has calls, p50/p95 latency, tokens in/out, API-equivalent cost, cost share and errors. A headline line answers "which skill eats my tokens".
 - Prices are fitted per model and token type from the user's own `cost-state` records, with no hard-coded price table. Fits that miss a recorded cost by more than 1% are rejected; unpriced models are marked `*`.

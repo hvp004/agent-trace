@@ -561,6 +561,8 @@ def main(argv=None):
                     help="auto (default): summary for a whole session, tree when --turn is given")
     ap.add_argument("--turn", type=int, help="show only this turn as a tree")
     ap.add_argument("--content", action="store_true", help="include prompt text and sub-agent descriptions")
+    ap.add_argument("--html", nargs="?", const="", metavar="PATH",
+                    help="also write the HTML waterfall (default ~/.claude/agent-trace/<session>.html)")
     args = ap.parse_args(argv)
 
     try:  # piped output on Windows defaults to the ANSI code page, which has no box-drawing characters
@@ -573,6 +575,13 @@ def main(argv=None):
         print("agent-trace: no session log found for %s under %s" % (where, args.root), file=sys.stderr)
         return 1
     root, stats = build_trace(path, content=args.content)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling modules, also under `python -I`
+    html_path = None
+    if args.html is not None:
+        import rollup
+        import waterfall_html
+        out = args.html or waterfall_html.default_path(root.name)
+        html_path = waterfall_html.write_html(root, stats, rollup.load_prices(args.root), out)
     fmt = args.format
     if fmt == "auto":
         fmt = "tree" if args.turn is not None else "summary"
@@ -580,13 +589,14 @@ def main(argv=None):
         json.dump({"session_file": path, "stats": stats, "trace": root.to_dict()}, sys.stdout, ensure_ascii=False)
         sys.stdout.write("\n")
     elif fmt == "summary":
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under `python -I`
         import rollup  # sibling module; imported here to keep tracer usable on its own
         prices = rollup.load_prices(args.root)
         text = rollup.render_session_summary(root, stats, prices)
         sys.stdout.write(text + "\n\nSee one turn in full with --turn N.\n")
     else:
         sys.stdout.write(render_tree(root, stats, args.turn) + "\n")
+    if html_path:
+        (sys.stderr if fmt == "json" else sys.stdout).write("HTML waterfall: %s\n" % html_path)
     return 0
 
 
