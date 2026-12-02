@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-### Added
+### Added (step 2: rollups)
+- `/agent-trace:rollup` (`scripts/rollup.py`): rollups per skill, plugin, MCP server, sub-agent, model and tool over the last N days (this folder or `--all-projects`). Each row has calls, p50/p95 latency, tokens in/out, API-equivalent cost, cost share and errors. A headline line answers "which skill eats my tokens".
+- Prices are fitted per model and token type from the user's own `cost-state` records, with no hard-coded price table. Fits that miss a recorded cost by more than 1% are rejected; unpriced models are marked `*`.
+- "Background" cost: the recorded session cost minus the itemized requests, i.e. calls the log doesn't record as requests.
+- MCP rollups merge tool calls (`mcp__server__tool`) with the tokens of requests caused by that server's results. Both name spellings map to one key.
+- Tool latency percentiles leave out human approval waits. `AskUserQuestion` always counts as "waited on you".
+- `/agent-trace:trace` now shows a session summary by default (slowest turns, costliest requests, slowest tool calls, errors, rollups); `--turn N` still gives the tree.
+- Request spans also carry the 5-minute / 1-hour cache-write split and web-search counts, which pricing needs.
+
+### Added (step 1)
 - Trace model and parser (`plugins/agent-trace/scripts/tracer.py`, standard-library Python). Rebuilds a session's span tree from `~/.claude/projects`: session › turn › request / tool / sub-agent / event.
   - Request spans run from the `api-request` record to the last streamed record of the response. They carry model, tokens (deduplicated per message), thinking time, stop reason, the skill / plugin / MCP server that caused them, and API errors.
   - Tool spans run from `tool_use` to `tool_result`. They carry MCP server and tool, errors, a "waited on you" flag for human approvals, and the duration the tool reported itself when there is one.

@@ -234,7 +234,7 @@ class Cli(TraceTestCase):
         log.request(1, [2], tools=[("t1", "Bash", {})])
         log.result(3, "t1")
         log.write(self.box.session_path("abc123"))
-        code, out = self.run_cli("--session", "abc")
+        code, out = self.run_cli("--session", "abc", "--format", "tree")
         self.assertEqual(code, 0)
         self.assertIn("Session abc123", out)
         self.assertIn("tool Bash", out)

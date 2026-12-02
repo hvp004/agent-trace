@@ -2,9 +2,42 @@
 
 Local-first traces for Claude Code sessions, skills and eval runs. agent-trace rebuilds a full trace of a session from the logs already on your disk: every API request (tokens in, out and cached, latency, thinking time), every tool call (duration, errors), every sub-agent, and which skill or MCP server caused it.
 
-> **Status: early.** The trace model and the `/agent-trace:trace` tree view work. Rollups, the HTML waterfall, OpenTelemetry export and eval-run tracing are next.
+> **Status: early.** The trace model, the session summary and per-skill / MCP / sub-agent rollups work. The HTML waterfall, OpenTelemetry export and eval-run tracing are next.
 
 ## What it shows
+
+**Which skill eats my tokens?** `/agent-trace:rollup` (real output, trimmed):
+
+```
+Rollup · all projects · all time · 44 sessions · 3534 requests · 982.4M in / 3.9M out · $368.75 API-equivalent
++ $7.06 in background calls the log doesn't itemize (2% of logged cost; likely the permission classifier, titles and summaries). Shares below are of the itemized $368.75.
+Top skill by cost: dataviz · 0.9% of cost · 6.2M in · 66k out · 40 requests
+
+Skills
+                       calls      p50      p95       in      out      cost   share  errors
+  (no skill)            3398     6.2s    30.1s   965.4M     3.7M   $357.84   97.0%       2
+  dataviz                 40     6.2s   1m 07s     6.2M      66k     $3.43    0.9%       0
+  agent-retro:retro       21     3.8s    12.7s     1.1M      13k     $2.30    0.6%       0
+
+MCP servers (calls = tool calls; tokens = requests after their results)
+                          calls      p50      p95       in      out      cost   share  errors
+  robinhood-trading         123     1.8s    11.7s    12.6M      53k     $6.50    1.8%       0
+
+Sub-agents
+                       calls      p50      p95       in      out      cost   share  errors
+  web-fetch               22    17.4s    42.4s     981k      95k     $0.12    0.0%       1
+```
+
+**One session:** `/agent-trace:trace` gives the slowest turns, costliest requests, slowest tool calls, errors and the same rollups for that session:
+
+```
+Costliest requests
+  turn 44 · claude-opus-5-5 · 5.0s · 543k in · 128 out · $4.124      ← a cache rewrite, not output
+Slowest tool calls
+  turn 7 · AskUserQuestion · 3m 41s · waited on you
+```
+
+**One turn** as a span tree: `/agent-trace:trace --turn 6`:
 
 ```
 /agent-trace:trace --session 084b8995 --turn 6
@@ -26,8 +59,18 @@ flowchart LR
   L["~/.claude/projects<br/>session .jsonl<br/>+ subagents/*.jsonl + .meta.json<br/>(read-only)"] --> P[parse records]
   P --> K["link<br/>api-request ↔ response<br/>tool_use ↔ tool_result<br/>Agent call ↔ sub-agent log"]
   K --> S["span tree<br/>session › turn › request / tool / sub-agent / event"]
-  S --> O["tree view<br/>or JSON"]
+  C["cost-state records"] --> F["fit per-model prices"]
+  S --> R["rollups<br/>skill · plugin · MCP · sub-agent · model · tool"]
+  F --> R
+  S --> O["session summary · tree · JSON"]
+  R --> O
 ```
+
+### Cost without a price table
+
+Cost is **API-equivalent**: on a subscription plan nothing extra is billed. Prices aren't hard-coded. Claude Code writes `cost-state` records with each session's cost and per-model token counts, and agent-trace fits each model's price per token type from them by least squares. On real logs the fit is exact (zero residual), and a fit that misses any recorded cost by more than 1% is rejected. A model that never appears in a `cost-state` record has no price: its tokens still count, and the output marks its cost with `*`.
+
+The recorded session cost is usually a little higher than the sum of the logged requests. The difference is calls the log doesn't itemize, likely the auto-mode permission classifier, titles and summaries. agent-trace shows it as a separate "background" amount instead of spreading it over skills.
 
 | Span | From → to | Attributes |
 |---|---|---|
@@ -52,15 +95,18 @@ Needs Python 3.8 or newer. Standard library only; nothing to install.
 ## Usage
 
 ```
-/agent-trace:trace                       # newest session in this folder
+/agent-trace:trace                       # summary of the newest session in this folder
 /agent-trace:trace --session <id>        # any session, id prefix is fine
-/agent-trace:trace --turn 6              # one turn in full
+/agent-trace:trace --turn 6              # one turn as a span tree
+/agent-trace:rollup                      # this folder, last 7 days
+/agent-trace:rollup --days 30 --all-projects --top 0
 ```
 
-Run the script directly for the full model as JSON:
+Run the scripts directly for JSON:
 
 ```
-python plugins/agent-trace/scripts/tracer.py --session <id> --format json
+python plugins/agent-trace/scripts/tracer.py --session <id> --format json   # the full span tree
+python plugins/agent-trace/scripts/rollup.py --days 30 --format json        # rollups + fitted prices
 ```
 
 ## Privacy

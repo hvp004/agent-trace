@@ -28,6 +28,7 @@ MIN_TS = datetime.min.replace(tzinfo=timezone.utc)
 # Record types the trace uses. Everything else is counted under "other", never an error.
 USED_TYPES = {"api-request", "assistant", "user", "system", "cost-state"}
 AGENT_TOOLS = ("Agent", "Task")
+USER_WAIT_TOOLS = ("AskUserQuestion",)
 SYSTEMISH_RE = re.compile(r"^\s*<(system-reminder|command-|local-command|task-notification)", re.I)
 MCP_RE = re.compile(r"^mcp__(.+?)__(.+)$")
 
@@ -203,11 +204,19 @@ class Span(object):
 
 def _usage_attrs(usage):
     usage = usage or {}
+    created = int(usage.get("cache_creation_input_tokens") or 0)
+    split = usage.get("cache_creation") if isinstance(usage.get("cache_creation"), dict) else {}
+    one_hour = int(split.get("ephemeral_1h_input_tokens") or 0)
+    server = usage.get("server_tool_use") if isinstance(usage.get("server_tool_use"), dict) else {}
     return {
         "gen_ai.usage.input_tokens": int(usage.get("input_tokens") or 0),
         "gen_ai.usage.output_tokens": int(usage.get("output_tokens") or 0),
         "gen_ai.usage.cache_read_input_tokens": int(usage.get("cache_read_input_tokens") or 0),
-        "gen_ai.usage.cache_creation_input_tokens": int(usage.get("cache_creation_input_tokens") or 0),
+        "gen_ai.usage.cache_creation_input_tokens": created,
+        # cache writes are priced by lifetime; without the split, count them all as 5-minute writes
+        "claude.cache_creation_1h_tokens": one_hour,
+        "claude.cache_creation_5m_tokens": max(0, created - one_hour),
+        "claude.web_search_requests": int(server.get("web_search_requests") or 0),
     }
 
 
@@ -281,6 +290,8 @@ def build_tools(recs, request_records, metas, stats, depth, content):
                     attrs["claude.skill"] = inp["skill"]
                 if name in AGENT_TOOLS and inp.get("subagent_type"):
                     attrs["claude.agent_type"] = inp["subagent_type"]
+                if name in USER_WAIT_TOOLS:
+                    attrs["claude.waited_on_user"] = True  # its whole duration is you answering
                 t = Span("tool", name, parse_ts(r.get("timestamp")), None, attrs)
                 t.attrs["claude.result"] = "missing"
                 tools[c.get("id")] = t
@@ -507,14 +518,19 @@ def describe(s):
     return "%s · %s" % (line, " · ".join(bits))
 
 
-def render_tree(root, stats, turn=None):
+def session_header(root):
     a = root.attrs
     head = "Session %s · %d turns · %d requests · %d tool calls (%d failed) · %d sub-agents · %s · %s in / %s out" % (
         root.name[:8], a["claude.turns"], a["claude.requests"], a["claude.tool_calls"], a["claude.tool_errors"],
         a["claude.subagents"], fmt_dur(root.duration), fmt_n(tokens_in(a)), fmt_n(a["gen_ai.usage.output_tokens"]))
     if "claude.cost_usd" in a:
         head += " · $%.2f" % a["claude.cost_usd"]
-    lines = [head]
+    return head
+
+
+def render_tree(root, stats, turn=None):
+    a = root.attrs
+    lines = [session_header(root)]
     turns = root.children
     if turn is not None:
         turns = [t for t in turns if t.attrs.get("claude.turn") == turn]
@@ -541,8 +557,9 @@ def main(argv=None):
     ap.add_argument("--root", default=default_root(), help="logs folder (default ~/.claude/projects)")
     ap.add_argument("--cwd", help="project folder whose newest session to trace (default: current folder)")
     ap.add_argument("--session", help="session id or id prefix, any project")
-    ap.add_argument("--format", choices=("tree", "json"), default="tree")
-    ap.add_argument("--turn", type=int, help="show only this turn (tree format)")
+    ap.add_argument("--format", choices=("auto", "summary", "tree", "json"), default="auto",
+                    help="auto (default): summary for a whole session, tree when --turn is given")
+    ap.add_argument("--turn", type=int, help="show only this turn as a tree")
     ap.add_argument("--content", action="store_true", help="include prompt text and sub-agent descriptions")
     args = ap.parse_args(argv)
 
@@ -556,9 +573,18 @@ def main(argv=None):
         print("agent-trace: no session log found for %s under %s" % (where, args.root), file=sys.stderr)
         return 1
     root, stats = build_trace(path, content=args.content)
-    if args.format == "json":
+    fmt = args.format
+    if fmt == "auto":
+        fmt = "tree" if args.turn is not None else "summary"
+    if fmt == "json":
         json.dump({"session_file": path, "stats": stats, "trace": root.to_dict()}, sys.stdout, ensure_ascii=False)
         sys.stdout.write("\n")
+    elif fmt == "summary":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under `python -I`
+        import rollup  # sibling module; imported here to keep tracer usable on its own
+        prices = rollup.load_prices(args.root)
+        text = rollup.render_session_summary(root, stats, prices)
+        sys.stdout.write(text + "\n\nSee one turn in full with --turn N.\n")
     else:
         sys.stdout.write(render_tree(root, stats, args.turn) + "\n")
     return 0
