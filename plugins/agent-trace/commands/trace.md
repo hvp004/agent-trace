@@ -1,5 +1,5 @@
 ---
-description: Show the span tree of a Claude Code session — every API request, tool call and sub-agent with latency and tokens
+description: Trace a Claude Code session — slowest turns, costliest requests, slowest tools, errors and per-skill rollups; or one turn as a span tree
 argument-hint: "[--session ID] [--turn N] [--content]"
 allowed-tools: Bash(python3:*), Bash(python:*)
 ---
@@ -10,12 +10,17 @@ allowed-tools: Bash(python3:*), Bash(python:*)
 
 ## Your task
 
-The text above is agent-trace's span tree for one of the user's local Claude Code sessions. Do not run it again.
+The text above is agent-trace's view of one of the user's local Claude Code sessions. Do not run it again.
 
-- Start with the first line (the session summary) as-is.
-- If the tree has more than 40 lines and no `--turn` was given, show only the 3 slowest turns (by the duration after the turn number), each with its children, inside one code block, and say how many turns were left out. Suggest `/agent-trace:trace --turn N` to see any one turn in full.
-- Otherwise show the whole tree inside one code block, unchanged.
-- End with one line naming the slowest request and the slowest tool call you saw, with their durations.
-- If the output says no session log was found, say so and suggest `--session <id>`.
+If it is a **session summary** (it has "Slowest turns"):
+- Show the whole output inside one code block, unchanged, except the last line.
+- Below it, add at most three one-line observations using only numbers in the output. For example: a request that cost a lot for few output tokens (a cache rewrite), a turn that dominates the time, a slow tool that was really "waited on you", repeated errors from one tool.
+- End by suggesting `/agent-trace:trace --turn N` for the most interesting turn.
+
+If it is a **tree** (it has "└ turn"):
+- If it has more than 60 lines, show the first 60 inside a code block and say how many lines were left out. Otherwise show the whole tree inside one code block, unchanged.
+- End with one line naming the slowest request and the slowest tool call, with their durations.
+
+If the output says no session log was found, say so and suggest `--session <id>`.
 
 Do not add numbers that are not in the output, and do not quote prompt text unless the output already contains it.
