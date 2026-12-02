@@ -1,0 +1,25 @@
+{
+  "name": "agent-trace",
+  "owner": {
+    "name": "Harsh Pandya"
+  },
+  "metadata": {
+    "description": "Local-first traces for Claude Code sessions, skills and eval runs."
+  },
+  "plugins": [
+    {
+      "name": "agent-trace",
+      "source": "./plugins/agent-trace",
+      "description": "Traces for every Claude Code session: each API request, tool call and sub-agent as a span tree, rebuilt from the logs already on your disk. Nothing leaves your machine.",
+      "version": "0.0.1",
+      "category": "productivity",
+      "keywords": [
+        "observability",
+        "tracing",
+        "latency",
+        "tokens",
+        "local-first"
+      ]
+    }
+  ]
+}
