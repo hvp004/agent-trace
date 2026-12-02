@@ -1,6 +1,6 @@
 ---
 description: Trace a Claude Code session — slowest turns, costliest requests, slowest tools, errors and per-skill rollups; or one turn as a span tree
-argument-hint: "[--session ID] [--turn N] [--content]"
+argument-hint: "[--session ID] [--turn N] [--html [PATH]] [--content]"
 allowed-tools: Bash(python3:*), Bash(python:*)
 ---
 
@@ -20,6 +20,8 @@ If it is a **session summary** (it has "Slowest turns"):
 If it is a **tree** (it has "└ turn"):
 - If it has more than 60 lines, show the first 60 inside a code block and say how many lines were left out. Otherwise show the whole tree inside one code block, unchanged.
 - End with one line naming the slowest request and the slowest tool call, with their durations.
+
+If the output ends with an "HTML waterfall:" line, end your reply with that path so the user can open the page. Do not open it yourself. If it doesn't, mention once that `--html` writes an interactive waterfall page.
 
 If the output says no session log was found, say so and suggest `--session <id>`.
 

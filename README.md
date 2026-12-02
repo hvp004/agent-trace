@@ -2,7 +2,14 @@
 
 Local-first traces for Claude Code sessions, skills and eval runs. agent-trace rebuilds a full trace of a session from the logs already on your disk: every API request (tokens in, out and cached, latency, thinking time), every tool call (duration, errors), every sub-agent, and which skill or MCP server caused it.
 
-> **Status: early.** The trace model, the session summary and per-skill / MCP / sub-agent rollups work. The HTML waterfall, OpenTelemetry export and eval-run tracing are next.
+> **Status: early.** The trace model, session summary, rollups and HTML waterfall work. OpenTelemetry export and eval-run tracing are next.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
+  <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 6 expanded into a request, an Agent call running a web-fetch sub-agent, and a second request, outlined as the critical path; side cards list the slowest turns and most expensive requests" src="docs/images/waterfall-dark.png">
+</picture>
+
+`/agent-trace:trace --html` writes this page: one self-contained file per session, offline, dark by default with a light toggle.
 
 ## What it shows
 
@@ -66,6 +73,14 @@ flowchart LR
   R --> O
 ```
 
+### The waterfall page
+
+- **Turn rows** form a bar chart of turn durations. **Inside a turn**, bars use that turn's own timeline, so a session with hours of idle time between prompts still shows readable bars.
+- **Critical path** (outlined): walking back from a turn's end, the chain of spans that decided when it finished. Parallel calls that finished early fall off it. It continues into sub-agents.
+- **Filters:** requests / tools / sub-agents / events, errors only, critical path only, skill, MCP server, and name search. **Side cards:** the selected span's details, the slowest turns, the 10 most expensive requests (click to jump).
+- `#turn=N` in the URL opens that turn.
+- The data is embedded in the page, which loads nothing from the network. The same privacy rules apply: prompt text only with `--content`.
+
 ### Cost without a price table
 
 Cost is **API-equivalent**: on a subscription plan nothing extra is billed. Prices aren't hard-coded. Claude Code writes `cost-state` records with each session's cost and per-model token counts, and agent-trace fits each model's price per token type from them by least squares. On real logs the fit is exact (zero residual), and a fit that misses any recorded cost by more than 1% is rejected. A model that never appears in a `cost-state` record has no price: its tokens still count, and the output marks its cost with `*`.
@@ -98,6 +113,7 @@ Needs Python 3.8 or newer. Standard library only; nothing to install.
 /agent-trace:trace                       # summary of the newest session in this folder
 /agent-trace:trace --session <id>        # any session, id prefix is fine
 /agent-trace:trace --turn 6              # one turn as a span tree
+/agent-trace:trace --html                # + the waterfall page, ~/.claude/agent-trace/<session>.html
 /agent-trace:rollup                      # this folder, last 7 days
 /agent-trace:rollup --days 30 --all-projects --top 0
 ```
