@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (step 4: OpenTelemetry export)
+- `/agent-trace:trace --otlp [PATH]` (`scripts/otlp.py`): the session as one OTLP/JSON `ExportTraceServiceRequest`, written to `~/.claude/agent-trace/<session>.otlp.json` by default.
+  - Span names and attributes follow the GenAI semantic conventions: `chat`, `execute_tool`, `invoke_agent`, `gen_ai.*`, with `input_tokens` including cached tokens. Everything else is under `agent_trace.*`.
+  - Deterministic ids: the trace id is the session UUID, and span ids are stable across re-exports.
+  - Compactions become span events.
+- `--otlp-endpoint URL`: send the trace to an OTLP/HTTP collector (opt-in; the only network use). Failures are reported, not fatal.
+- No dependencies. Tests check the output against the OTLP/JSON encoding rules (ids, nanosecond strings, value types, parent links, one root) and against a stand-in local collector.
+
 ### Added (step 3: HTML waterfall)
 - `/agent-trace:trace --html [PATH]` (`scripts/waterfall_html.py`): one self-contained, offline page per session, written to `~/.claude/agent-trace/<session>.html` by default.
   - Turn rows form a duration bar chart; inside a turn, bars use that turn's own timeline.
