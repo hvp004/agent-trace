@@ -563,6 +563,10 @@ def main(argv=None):
     ap.add_argument("--content", action="store_true", help="include prompt text and sub-agent descriptions")
     ap.add_argument("--html", nargs="?", const="", metavar="PATH",
                     help="also write the HTML waterfall (default ~/.claude/agent-trace/<session>.html)")
+    ap.add_argument("--otlp", nargs="?", const="", metavar="PATH",
+                    help="also write an OpenTelemetry OTLP/JSON trace file (default ~/.claude/agent-trace/<session>.otlp.json)")
+    ap.add_argument("--otlp-endpoint", metavar="URL",
+                    help="also send the trace to this OTLP/HTTP collector, e.g. http://localhost:4318 (opt-in network use)")
     args = ap.parse_args(argv)
 
     try:  # piped output on Windows defaults to the ANSI code page, which has no box-drawing characters
@@ -576,12 +580,30 @@ def main(argv=None):
         return 1
     root, stats = build_trace(path, content=args.content)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling modules, also under `python -I`
-    html_path = None
-    if args.html is not None:
+    notes = []
+    if args.html is not None or args.otlp is not None or args.otlp_endpoint:
         import rollup
-        import waterfall_html
-        out = args.html or waterfall_html.default_path(root.name)
-        html_path = waterfall_html.write_html(root, stats, rollup.load_prices(args.root), out)
+        prices = rollup.load_prices(args.root)
+        if args.html is not None:
+            import waterfall_html
+            out = args.html or waterfall_html.default_path(root.name)
+            notes.append("HTML waterfall: %s" % waterfall_html.write_html(root, stats, prices, out))
+        if args.otlp is not None or args.otlp_endpoint:
+            import otlp
+            req = otlp.build_request(root, prices)
+            n = len(req["resourceSpans"][0]["scopeSpans"][0]["spans"])
+            if args.otlp is not None:
+                out = args.otlp or os.path.join(os.path.dirname(default_root()), "agent-trace",
+                                                "%s.otlp.json" % root.name[:8])
+                notes.append("OTLP trace (%d spans, trace id %s): %s" % (
+                    n, otlp.trace_id(root.name), otlp.write_file(req, out)))
+            if args.otlp_endpoint:
+                try:
+                    status, _ = otlp.send(req, args.otlp_endpoint)
+                    notes.append("Sent %d spans to %s (HTTP %d), trace id %s" % (
+                        n, args.otlp_endpoint, status, otlp.trace_id(root.name)))
+                except Exception as e:  # report, don't crash the rest of the output
+                    notes.append("Could not send to %s: %s" % (args.otlp_endpoint, e))
     fmt = args.format
     if fmt == "auto":
         fmt = "tree" if args.turn is not None else "summary"
@@ -595,8 +617,8 @@ def main(argv=None):
         sys.stdout.write(text + "\n\nSee one turn in full with --turn N.\n")
     else:
         sys.stdout.write(render_tree(root, stats, args.turn) + "\n")
-    if html_path:
-        (sys.stderr if fmt == "json" else sys.stdout).write("HTML waterfall: %s\n" % html_path)
+    for note in notes:  # keep JSON on stdout parseable
+        (sys.stderr if fmt == "json" else sys.stdout).write(note + "\n")
     return 0
 
 

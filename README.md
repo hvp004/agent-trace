@@ -2,7 +2,7 @@
 
 Local-first traces for Claude Code sessions, skills and eval runs. agent-trace rebuilds a full trace of a session from the logs already on your disk: every API request (tokens in, out and cached, latency, thinking time), every tool call (duration, errors), every sub-agent, and which skill or MCP server caused it.
 
-> **Status: early.** The trace model, session summary, rollups and HTML waterfall work. OpenTelemetry export and eval-run tracing are next.
+> **Status: early.** The trace model, session summary, rollups, HTML waterfall and OpenTelemetry export work. Eval-run tracing is next.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
@@ -81,6 +81,20 @@ flowchart LR
 - `#turn=N` in the URL opens that turn.
 - The data is embedded in the page, which loads nothing from the network. The same privacy rules apply: prompt text only with `--content`.
 
+### OpenTelemetry export (optional)
+
+agent-trace needs nothing besides Python. If you already use an OpenTelemetry tool (Jaeger, Phoenix, Grafana Tempo, Honeycomb, …), `--otlp` writes the session as a standard **OTLP/JSON** trace file, and `--otlp-endpoint` sends it to a collector you name. The network is used only when you pass that flag.
+
+| Span | OpenTelemetry name | Key attributes |
+|---|---|---|
+| session | `session <id>` | `session.id`; the trace id is the session UUID, so re-exports land on the same trace |
+| turn | `turn N` | compactions become span events |
+| request | `chat <model>` (CLIENT) | `gen_ai.operation.name=chat`, `gen_ai.provider.name=anthropic`, `gen_ai.request.model`, `gen_ai.usage.*`, `agent_trace.cost_usd`, `agent_trace.skill` |
+| tool | `execute_tool <tool>` | `gen_ai.tool.name`, `gen_ai.tool.call.id`, error status |
+| sub-agent | `invoke_agent <agent>` | `gen_ai.agent.name` |
+
+Token counts follow the GenAI conventions: `gen_ai.usage.input_tokens` **includes** cache reads and writes, which are also given separately as `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_creation.input_tokens`. Anything without a convention is under `agent_trace.*`. The GenAI conventions are still in Development status, so names may change.
+
 ### Cost without a price table
 
 Cost is **API-equivalent**: on a subscription plan nothing extra is billed. Prices aren't hard-coded. Claude Code writes `cost-state` records with each session's cost and per-model token counts, and agent-trace fits each model's price per token type from them by least squares. On real logs the fit is exact (zero residual), and a fit that misses any recorded cost by more than 1% is rejected. A model that never appears in a `cost-state` record has no price: its tokens still count, and the output marks its cost with `*`.
@@ -114,6 +128,8 @@ Needs Python 3.8 or newer. Standard library only; nothing to install.
 /agent-trace:trace --session <id>        # any session, id prefix is fine
 /agent-trace:trace --turn 6              # one turn as a span tree
 /agent-trace:trace --html                # + the waterfall page, ~/.claude/agent-trace/<session>.html
+/agent-trace:trace --otlp                # + an OpenTelemetry trace file, ~/.claude/agent-trace/<session>.otlp.json
+/agent-trace:trace --otlp-endpoint http://localhost:4318   # + send it to a collector you run (optional)
 /agent-trace:rollup                      # this folder, last 7 days
 /agent-trace:rollup --days 30 --all-projects --top 0
 ```
