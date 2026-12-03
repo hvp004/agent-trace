@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (step 5: eval-run tracing)
+- `/agent-trace:eval-trace [eval.json | results folder] [--cleanup]` (`scripts/evaltrace.py`): compares a `claude plugin eval` run's plugin arm with its no-plugin baseline, per case. It covers score, pass rate, duration, API time, cost, turns, requests, tokens in/out, tool calls, tool errors and skills used, with absolute and % deltas, plus an overall line (mean score; time, cost and tokens summed).
+- Parses each run's kept `trace.jsonl` (SDK stream-json) into the same span tree as session logs, with sub-agents nested via `parent_tool_use_id`. Run token totals come from the trace's `result` record, because per-message usage in stream-json is a mid-stream snapshot and undercounts output.
+- Falls back to the eval's own numbers when traces were deleted, and says so.
+- `--cleanup` removes only the `claude-eval-*` folders in the temp directory that the result points to.
+
 ### Added (step 4: OpenTelemetry export)
 - `/agent-trace:trace --otlp [PATH]` (`scripts/otlp.py`): the session as one OTLP/JSON `ExportTraceServiceRequest`, written to `~/.claude/agent-trace/<session>.otlp.json` by default.
   - Span names and attributes follow the GenAI semantic conventions: `chat`, `execute_tool`, `invoke_agent`, `gen_ai.*`, with `input_tokens` including cached tokens. Everything else is under `agent_trace.*`.
