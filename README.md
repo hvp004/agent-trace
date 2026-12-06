@@ -205,6 +205,7 @@ The OpenTelemetry output follows the GenAI semantic conventions and is checked a
 ## Privacy
 
 - **Metadata only by default:** names, timings, token counts, errors. Prompt text and sub-agent descriptions appear only with `--content`, in every output.
+- **Session names:** the summary, the waterfall and the Markdown report show the session's name in brackets after its id, as Claude Code's session list shows it (your `/rename` title, else the one Claude Code generated). It's a short summary of what you were doing, so check it before sharing a page. The OpenTelemetry export leaves it out.
 - Reads `~/.claude/projects` and never writes to it. Output files go to `~/.claude/agent-trace/` or to a path you give.
 - No network use, except `--otlp-endpoint`, which sends to the URL you name.
 

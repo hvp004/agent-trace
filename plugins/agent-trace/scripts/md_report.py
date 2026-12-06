@@ -51,7 +51,7 @@ def render_md(root, stats, prices, top=TOP, session_file=None, now=None):
     n = tracer.fmt_n
     dur = tracer.fmt_dur
     now = now or datetime.now(timezone.utc)
-    out = ["# agent-trace · session %s" % root.name[:8], ""]
+    out = ["# agent-trace · session %s" % cell(tracer.session_label(root)), ""]
     out.append(cell(d["header"]))
     meta = "Session `%s`" % root.name
     if session_file:
