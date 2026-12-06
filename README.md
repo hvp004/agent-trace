@@ -6,7 +6,7 @@
 per-request spans · token and latency waterfall · skill / MCP / sub-agent rollups · OpenTelemetry export · plugin-eval tracing
 
 [![tests](https://github.com/hvp004/agent-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/hvp004/agent-trace/actions/workflows/tests.yml)
-[![Release](https://img.shields.io/badge/release-v0.1.0-3fb950?logo=github&logoColor=white)](https://github.com/hvp004/agent-trace/releases/tag/agent-trace--v0.1.0)
+[![Release](https://img.shields.io/badge/release-v0.2.0-3fb950?logo=github&logoColor=white)](https://github.com/hvp004/agent-trace/releases/tag/agent-trace--v0.2.0)
 
 ![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=claude&logoColor=white)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-GenAI_semconv-425CC7?logo=opentelemetry&logoColor=white)
