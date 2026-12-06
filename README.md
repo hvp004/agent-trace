@@ -24,7 +24,7 @@ per-request spans · token and latency waterfall · skill / MCP / sub-agent roll
 
 agent-trace rebuilds what happened in a session, request by request. It shows each API call with its latency, tokens, cache use and thinking time, each tool call with its duration and errors, and each sub-agent nested where it ran. It also tells you which skill, plugin or MCP server caused each request. It works on sessions you've already had, with no setup, no account and nothing to install besides Python.
 
-**Works with OpenTelemetry.** `/agent-trace:trace --otlp` exports a session as a standard OpenTelemetry trace (OTLP/JSON, using the GenAI naming conventions), so you can open it in a tracing tool you already use. `--otlp-endpoint` sends it straight to anything that accepts OTLP/JSON over HTTP, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo. Hosted services that need an API key, such as Honeycomb, Grafana Cloud or Arize Phoenix, are reached through a Collector, because agent-trace doesn't send keys. All of this is optional. See [OpenTelemetry export](#opentelemetry-export).
+**Works with OpenTelemetry.** `--otlp` exports any session as a standard OpenTelemetry trace, so you can open it in a tracing tool you already use. See [Works with](#works-with).
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
@@ -32,11 +32,12 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
 </picture>
 
 ## Index
-1. [What you can ask it](#what-you-can-ask-it)
-2. [Install](#install)
+1. [Quick start](#quick-start)
+2. [What you can ask it](#what-you-can-ask-it)
 3. [Commands](#commands)
-4. [Try it without your own logs](#try-it-without-your-own-logs)
-5. [How it works](#how-it-works)
+4. [Works with](#works-with)
+5. [Privacy](#privacy)
+6. [How it works](#how-it-works)
    - [Data sources](#data-sources)
    - [Linking records into spans](#linking-records-into-spans)
    - [The span model](#the-span-model)
@@ -47,13 +48,42 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
    - [Plugin evals](#plugin-evals)
    - [OpenTelemetry export](#opentelemetry-export)
    - [Limits](#limits)
-6. [Privacy](#privacy)
 7. [Development](#development)
 8. [License](#license)
 
+## Quick start
+
+1. **Install** it from inside Claude Code:
+
+   ```
+   /plugin marketplace add hvp004/agent-trace
+   /plugin install agent-trace@agent-trace
+   ```
+
+2. **Ask about the session you're in.** Type this like a prompt:
+
+   ```
+   /agent-trace:trace
+   ```
+
+3. **Open the timeline** with `/agent-trace:trace --html`. It writes a page to `~/.claude/agent-trace/` and prints the path.
+
+Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Windows. Nothing runs in the background, and agent-trace reads only the logs Claude Code already keeps.
+
+### No logs yet? Try the demo
+
+`docs/demo/make_demo_logs.py` writes three synthetic sessions with every feature in them: skills, an MCP server, a sub-agent, approval waits, a compaction, API and tool errors, and cost records. Every example on this page was made from them, and the scripts run on them directly, outside Claude Code:
+
+```
+git clone https://github.com/hvp004/agent-trace && cd agent-trace
+python docs/demo/make_demo_logs.py demo-logs
+python plugins/agent-trace/scripts/rollup.py --root demo-logs --all-projects
+python plugins/agent-trace/scripts/tracer.py --root demo-logs --session 7d3e --html demo.html
+```
+
 ## What you can ask it
 
-agent-trace adds three slash commands to Claude Code. After you [install](#install) it, type one in a Claude Code session, the same way you'd type a prompt. It reads the logs for the folder you're working in, and Claude shows the result with a few notes.
+agent-trace adds three slash commands to Claude Code. After you [install](#quick-start) it, type one in a Claude Code session, the same way you'd type a prompt. It reads the logs for the folder you're working in, and Claude shows the result with a few notes.
 
 | Your question | Type this in Claude Code |
 |---|---|
@@ -65,7 +95,7 @@ agent-trace adds three slash commands to Claude Code. After you [install](#insta
 | What does my plugin's eval score cost? | `/agent-trace:eval-trace eval.json` |
 | Can I see it in my own tracing tool? | `/agent-trace:trace --otlp` |
 
-Every flag is listed under [Commands](#commands). The examples below come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+Every flag is listed under [Commands](#commands). The examples below come from the [demo logs](#no-logs-yet-try-the-demo) (synthetic sessions), not from anyone's real usage.
 
 **Which skill (or MCP server, or sub-agent) eats my tokens?** Type:
 
@@ -125,16 +155,7 @@ Case shout-bye (with 2 runs / without 2 runs)
   tokens in             22k          11k   +11k (+103%)
 ```
 
-**Can I see it in my own tracing tool?** `/agent-trace:trace --otlp` writes a standard OpenTelemetry trace (GenAI conventions) for Jaeger, Phoenix, Grafana Tempo or Honeycomb. `--otlp-endpoint http://localhost:4318` sends it to a collector instead. This is optional; agent-trace doesn't need any of them.
-
-## Install
-
-```
-/plugin marketplace add hvp004/agent-trace
-/plugin install agent-trace@agent-trace
-```
-
-Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Windows.
+**Can I see it in my own tracing tool?** `/agent-trace:trace --otlp` writes a standard OpenTelemetry trace, and `--otlp-endpoint http://localhost:4318` sends it to a collector. [Works with](#works-with) lists where it can go. This is optional; agent-trace doesn't need any of them.
 
 ## Commands
 
@@ -153,16 +174,26 @@ Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Wind
 
 The scripts also run on their own and print JSON with `--format json`: `plugins/agent-trace/scripts/tracer.py`, `rollup.py` and `evaltrace.py`.
 
-## Try it without your own logs
+## Works with
 
-`docs/demo/make_demo_logs.py` writes three synthetic sessions with every feature in them: skills, an MCP server, a sub-agent, approval waits, a compaction, API and tool errors, and cost records. Every example on this page was made from them.
+Every output is a plain file or plain text, so it goes where you already work:
 
-```
-git clone https://github.com/hvp004/agent-trace && cd agent-trace
-python docs/demo/make_demo_logs.py demo-logs
-python plugins/agent-trace/scripts/rollup.py --root demo-logs --all-projects
-python plugins/agent-trace/scripts/tracer.py --root demo-logs --session 7d3e --html demo.html
-```
+| Where | How |
+|---|---|
+| An OpenTelemetry Collector, Jaeger, Grafana Tempo, or anything else that accepts OTLP/JSON over HTTP | `/agent-trace:trace --otlp-endpoint http://localhost:4318` sends the session as one trace |
+| Hosted services that need an API key, such as Honeycomb, Grafana Cloud or Arize Phoenix | Send to a local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), which adds the key and forwards the trace. agent-trace sends no keys. |
+| Any OpenTelemetry tool, later | `--otlp` writes the trace to a file (`~/.claude/agent-trace/<session>.otlp.json`) |
+| GitHub PRs and issues, wikis, notes | `--md` writes a Markdown report that renders there |
+| Any browser, offline | `--html` writes one self-contained page |
+| Scripts and notebooks | `--format json` on `tracer.py`, `rollup.py` and `evaltrace.py` |
+
+The OpenTelemetry output follows the GenAI semantic conventions and is checked against the OTLP/JSON encoding rules in the tests, not against each tool. Span names and attributes are listed under [OpenTelemetry export](#opentelemetry-export).
+
+## Privacy
+
+- **Metadata only by default:** names, timings, token counts, errors. Prompt text and sub-agent descriptions appear only with `--content`, in every output.
+- Reads `~/.claude/projects` and never writes to it. Output files go to `~/.claude/agent-trace/` or to a path you give.
+- No network use, except `--otlp-endpoint`, which sends to the URL you name.
 
 ## How it works
 
@@ -310,7 +341,6 @@ Token counts follow the GenAI conventions, where `gen_ai.usage.input_tokens` **i
 
 Span ids are deterministic. The output is checked against the OTLP/JSON encoding rules in the tests (hex ids, nanosecond strings, value types, parent links, a single root), and the send against a stand-in local collector, with no extra dependencies.
 
-
 ### Limits
 
 - The log format is internal to Claude Code and can change. Unknown record types are counted, not fatal. Tests use synthetic logs, plus checks against real ones.
@@ -318,12 +348,6 @@ Span ids are deterministic. The output is checked against the OTLP/JSON encoding
 - Background calls (the permission classifier, titles, summaries) appear only as a cost total, because the log doesn't itemize them.
 - Eval traces have no request-sent records, so per-request latency in evals is approximate. Run totals are exact.
 - Rollups read every session in range on each run. That takes seconds for months of logs, and there's no cache yet.
-
-## Privacy
-
-- **Metadata only by default:** names, timings, token counts, errors. Prompt text and sub-agent descriptions appear only with `--content`, in every output.
-- Reads `~/.claude/projects` and never writes to it. Output files go to `~/.claude/agent-trace/` or to a path you give.
-- No network use, except `--otlp-endpoint`, which sends to the URL you name.
 
 ## Development
 
