@@ -51,9 +51,27 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
 
 ## What you can ask it
 
-The examples on this page come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+agent-trace adds three slash commands to Claude Code. After you [install](#install) it, type one in a Claude Code session, the same way you'd type a prompt. It reads the logs for the folder you're working in, and Claude shows the result with a few notes.
 
-**Which skill (or MCP server, or sub-agent) eats my tokens?** `/agent-trace:rollup`
+| Your question | Type this in Claude Code |
+|---|---|
+| Which skill, MCP server or sub-agent eats my tokens? | `/agent-trace:rollup` |
+| Where did this session's time and money go? | `/agent-trace:trace` |
+| What happened in one turn, step by step? | `/agent-trace:trace --turn 8` |
+| Can I see the session as a timeline? | `/agent-trace:trace --html` |
+| Can I keep a report, or paste it into a PR? | `/agent-trace:trace --md` |
+| What does my plugin's eval score cost? | `/agent-trace:eval-trace eval.json` |
+| Can I see it in my own tracing tool? | `/agent-trace:trace --otlp` |
+
+Every flag is listed under [Commands](#commands). The examples below come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+
+**Which skill (or MCP server, or sub-agent) eats my tokens?** Type:
+
+```
+/agent-trace:rollup --all-projects
+```
+
+It looks back 7 days (`--days 30` for more). Without `--all-projects` it covers only the folder you're working in.
 
 ```
 Rollup · all projects · last 7 days · 3 sessions · 135 requests · 6.6M in / 94k out · $5.45 API-equivalent
@@ -71,7 +89,13 @@ MCP servers (calls = tool calls; tokens = requests after their results)
   weather                  4     0.8s     1.8s     250k     2.1k     $0.13    2.4%       0
 ```
 
-**Where did this session's time and money go?** `/agent-trace:trace` lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
+**Where did this session's time and money go?** Type:
+
+```
+/agent-trace:trace
+```
+
+It summarizes the newest session in this folder (usually the one you're in; pick another with `--session <id>`). It lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
 
 ```
 Costliest requests
@@ -81,7 +105,14 @@ Slowest tool calls
   turn 7 · Bash · 26.7s · waited on you                           ← you approved it by hand
 ```
 
-**What does my plugin's eval score cost?** `/agent-trace:eval-trace` compares each case with and without the plugin:
+**What does my plugin's eval score cost?** First run the eval in a terminal and keep its traces, then type the command in Claude Code:
+
+```
+claude plugin eval <your-plugin> --keep-temp --json eval.json   # in a terminal
+/agent-trace:eval-trace eval.json                               # in Claude Code
+```
+
+It compares each case with and without the plugin:
 
 ```
 Case shout-bye (with 2 runs / without 2 runs)
@@ -92,7 +123,7 @@ Case shout-bye (with 2 runs / without 2 runs)
   tokens in             22k          11k   +11k (+103%)
 ```
 
-**Can I see it in my own tracing tool?** `--otlp` writes a standard OpenTelemetry trace (GenAI conventions) for Jaeger, Phoenix, Grafana Tempo or Honeycomb. This is optional; agent-trace doesn't need any of them.
+**Can I see it in my own tracing tool?** `/agent-trace:trace --otlp` writes a standard OpenTelemetry trace (GenAI conventions) for Jaeger, Phoenix, Grafana Tempo or Honeycomb. `--otlp-endpoint http://localhost:4318` sends it to a collector instead. This is optional; agent-trace doesn't need any of them.
 
 ## Install
 
