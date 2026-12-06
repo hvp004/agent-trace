@@ -11,26 +11,34 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
 
 ## What you can ask it
 
+The examples on this page come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+
 **Which skill (or MCP server, or sub-agent) eats my tokens?** `/agent-trace:rollup`
 
 ```
-Rollup · all projects · all time · 44 sessions · 3534 requests · 982.4M in / 3.9M out · $368.75 API-equivalent
-Top skill by cost: dataviz · 0.9% of cost · 6.2M in · 66k out · 40 requests
+Rollup · all projects · last 7 days · 3 sessions · 135 requests · 6.6M in / 94k out · $5.45 API-equivalent
++ $0.09 in background calls the log doesn't itemize (2% of logged cost; likely the permission classifier, titles and summaries).
+Top skill by cost: dataviz · 11.3% of cost · 855k in · 15k out · 17 requests
 
 Skills
                        calls      p50      p95       in      out      cost   share  errors
-  (no skill)            3398     6.2s    30.1s   965.4M     3.7M   $357.84   97.0%       2
-  dataviz                 40     6.2s   1m 07s     6.2M      66k     $3.43    0.9%       0
-  agent-retro:retro       21     3.8s    12.7s     1.1M      13k     $2.30    0.6%       0
+  (no skill)             103     5.8s    19.9s     4.9M      69k     $4.37   80.1%       3
+  dataviz                 17     6.5s    18.2s     855k      15k     $0.62   11.3%       0
+  pdf                     15     5.9s    24.8s     859k      10k     $0.47    8.6%       0
+
+MCP servers (calls = tool calls; tokens = requests after their results)
+                       calls      p50      p95       in      out      cost   share  errors
+  weather                  4     0.8s     1.8s     250k     2.1k     $0.13    2.4%       0
 ```
 
 **Where did this session's time and money go?** `/agent-trace:trace` lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, and `--html` writes the waterfall page above.
 
 ```
 Costliest requests
-  turn 44 · claude-opus-5-5 · 5.0s · 543k in · 128 out · $4.124      ← a cache rewrite, not output
+  turn 8 · claude-opus-5-5 · 4.4s · 94k in · 130 out · $0.752      ← a cache rewrite after compaction, not output
 Slowest tool calls
-  turn 7 · AskUserQuestion · 3m 41s · waited on you
+  turn 2 · AskUserQuestion · 1m 33s · waited on you
+  turn 7 · Bash · 26.7s · waited on you                           ← you approved it by hand
 ```
 
 **What does my plugin's eval score cost?** `/agent-trace:eval-trace` compares each case with and without the plugin:
@@ -70,6 +78,17 @@ Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Wind
 ```
 
 The scripts also run on their own and print JSON with `--format json`: `plugins/agent-trace/scripts/tracer.py`, `rollup.py` and `evaltrace.py`.
+
+## Try it without your own logs
+
+`docs/demo/make_demo_logs.py` writes three synthetic sessions with every feature in them: skills, an MCP server, a sub-agent, approval waits, a compaction, API and tool errors, and cost records. Every example on this page was made from them.
+
+```
+git clone https://github.com/hvp004/agent-trace && cd agent-trace
+python docs/demo/make_demo_logs.py demo-logs
+python plugins/agent-trace/scripts/rollup.py --root demo-logs --all-projects
+python plugins/agent-trace/scripts/tracer.py --root demo-logs --session 7d3e --html demo.html
+```
 
 ## How it works
 

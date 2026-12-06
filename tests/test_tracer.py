@@ -55,13 +55,13 @@ class RequestSpans(TraceTestCase):
         log = Log()
         log.prompt(0, "chart")
         log.request(1, [2], attributionSkill="dataviz", attributionPlugin="viz",
-                    attributionMcpServer="robinhood-trading", attributionMcpTool="get_quotes")
+                    attributionMcpServer="weather", attributionMcpTool="get_forecast")
         root, _ = self.build(log)
         a = spans(root, "request")[0].attrs
         self.assertEqual(a["claude.skill"], "dataviz")
         self.assertEqual(a["claude.plugin"], "viz")
-        self.assertEqual(a["claude.caused_by_mcp_server"], "robinhood-trading")
-        self.assertEqual(a["claude.caused_by_mcp_tool"], "get_quotes")
+        self.assertEqual(a["claude.caused_by_mcp_server"], "weather")
+        self.assertEqual(a["claude.caused_by_mcp_tool"], "get_forecast")
 
     def test_api_error_message_is_an_error_span(self):
         log = Log()
@@ -82,15 +82,15 @@ class ToolSpans(TraceTestCase):
         log = Log()
         log.prompt(0, "go")
         log.request(1, [2], tools=[("t1", "Bash", {"command": "ls"}),
-                                   ("t2", "mcp__robinhood-trading__get_quotes", {})])
+                                   ("t2", "mcp__weather__get_forecast", {})])
         log.result(4, "t1", is_error=True)
         log.result(2.5, "t2")
         root, _ = self.build(log)
         tools = {s.attrs["gen_ai.tool.call.id"]: s for s in spans(root, "tool")}
         self.assertTrue(tools["t1"].error)
         self.assertAlmostEqual(tools["t1"].duration, 2.0)
-        self.assertEqual(tools["t2"].attrs["mcp.server"], "robinhood-trading")
-        self.assertEqual(tools["t2"].attrs["mcp.tool"], "get_quotes")
+        self.assertEqual(tools["t2"].attrs["mcp.server"], "weather")
+        self.assertEqual(tools["t2"].attrs["mcp.tool"], "get_forecast")
         self.assertEqual(root.attrs["claude.tool_errors"], 1)
 
     def test_tool_without_result_and_unmatched_result(self):

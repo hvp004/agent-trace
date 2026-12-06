@@ -137,8 +137,8 @@ class Cli(WaterfallTestCase):
         self.assertIn("HTML waterfall: " + out_path, buf.getvalue())
 
     def test_default_path(self):
-        p = wf.default_path("084b8995-2560-4784")
-        self.assertTrue(p.endswith(os.path.join(".claude", "agent-trace", "084b8995.html")))
+        p = wf.default_path("4f1c2b3a-1111-2222")
+        self.assertTrue(p.endswith(os.path.join(".claude", "agent-trace", "4f1c2b3a.html")))
 
 
 if __name__ == "__main__":
