@@ -1,0 +1,24 @@
+{
+  "name": "agent-trace-lite",
+  "displayName": "Trace Lite",
+  "version": "0.1.0",
+  "description": "See where a Claude Code session's requests, tokens, cost and tool calls went, counted from the logs already on your disk. Instructions only; nothing leaves your machine.",
+  "author": {
+    "name": "Harsh Pandya",
+    "url": "https://github.com/hvp004"
+  },
+  "homepage": "https://github.com/hvp004",
+  "repository": "https://github.com/hvp004/agent-trace",
+  "documentationUrl": "https://github.com/hvp004/agent-trace/tree/main/plugins/agent-trace-lite#readme",
+  "supportUrl": "https://github.com/hvp004/agent-trace/issues",
+  "privacyPolicyUrl": "https://github.com/hvp004/agent-trace/tree/main/plugins/agent-trace-lite#what-it-reads-writes-and-sends",
+  "icon": "./.claude-plugin/icon.png",
+  "license": "MIT",
+  "keywords": [
+    "observability",
+    "tokens",
+    "cost",
+    "tracing",
+    "instructions-only"
+  ]
+}

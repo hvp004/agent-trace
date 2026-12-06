@@ -81,6 +81,8 @@ Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Wind
 
 Restart Claude Code afterwards so it finds the new Python.
 
+**Or use Trace Lite, which needs no Python.** [Trace Lite](plugins/agent-trace-lite#readme) (`/plugin install agent-trace-lite@agent-trace`) is an instructions-only version: Claude counts the log's records with its own Grep tool and reports requests, tool calls and errors, tokens and cost per model, and which skills, plugins, MCP servers and sub-agents ran. It gives totals only, and the counting costs tokens; this full version computes everything locally and adds latency, per-skill cost, the waterfall, reports, OpenTelemetry export and eval tracing.
+
 ### No logs yet? Try the demo
 
 `docs/demo/make_demo_logs.py` writes three synthetic sessions with every feature in them: skills, an MCP server, a sub-agent, approval waits, a compaction, API and tool errors, and cost records. Every example on this page was made from them, and the scripts run on them directly, outside Claude Code:

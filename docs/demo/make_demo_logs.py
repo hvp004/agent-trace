@@ -34,6 +34,31 @@ PROMPTS = ["add input validation to the orders endpoint", "why is the cart test 
            "refactor the payment client", "fix the flaky retry test", "summarize the open TODOs", "rename the config keys"]
 
 
+ATTRIBUTION = ("attributionSkill", "attributionPlugin", "attributionMcpServer", "attributionMcpTool", "attributionAgent")
+TAIL = ("cwd", "sessionId", "version")
+
+
+def line(r):
+    """One log line, laid out like Claude Code's own: same field order, compact JSON, UTF-8.
+    The full tracer parses JSON and doesn't care; Trace Lite matches raw text, so the layout matters to it."""
+    kind = r.get("type")
+    if kind in ("user", "system") or (kind == "assistant" and "isApiErrorMessage" in r):
+        lead = ["parentUuid", "isSidechain", "type", "subtype", "message"]
+    elif kind == "assistant":
+        lead = ["parentUuid", "isSidechain", "message", "thinkingDurationMs", "requestRef"] + list(ATTRIBUTION) + ["type"]
+    elif kind == "api-request":
+        lead = ["type", "sessionId", "id", "timestamp", "version"]
+    else:
+        lead = ["type", "sessionId"]
+    full = dict(r)
+    if kind in ("user", "assistant", "system"):
+        full.setdefault("parentUuid", None)
+        full.setdefault("isSidechain", False)
+    keys = [k for k in lead if k in full]
+    keys += [k for k in full if k not in keys and k not in TAIL] + [k for k in TAIL if k in full and k not in keys]
+    return json.dumps({k: full[k] for k in keys}, separators=(",", ":"), ensure_ascii=False) + "\n"
+
+
 def iso(t):
     return t.strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % (t.microsecond // 1000)
 
@@ -44,6 +69,8 @@ class Writer(object):
         self.recs = []
         self.n = 0
         self.usage = {OPUS: {}, HAIKU: {}}  # cumulative, for cost-state
+        self.t0 = t0
+        self.totals = {"api_ms": 0.0, "tool_ms": 0.0}  # cumulative, for cost-state
 
     def uid(self, prefix):
         self.n += 1
@@ -81,6 +108,7 @@ class Writer(object):
              "server_tool_use": {"web_search_requests": 0, "web_fetch_requests": 0}}
         self.add_usage(model, u)
         total = self.rnd.uniform(*latency)
+        self.totals["api_ms"] += total * 1000
         parts = 2 if tools else 1
         for i in range(parts):
             self.t += timedelta(seconds=total / parts)
@@ -104,7 +132,9 @@ class Writer(object):
         self.recs.append(r)
 
     def result(self, tid, secs, error=False, approved_by_hand=False, extra=None):
+        before = self.t
         self.tick(secs * 0.9, secs * 1.1)
+        self.totals["tool_ms"] += (self.t - before).total_seconds() * 1000
         r = self.base("user")
         r.update({"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tid, "is_error": error,
                                                            "content": "Exit code 1" if error else "ok"}]},
@@ -123,13 +153,16 @@ class Writer(object):
             model_usage[model] = dict(acc, costUSD=round(cost, 10))
             total += cost
         self.recs.append({"type": "cost-state", "sessionId": self.sid, "totalCostUSD": round(total, 10),
+                          "totalAPIDuration": int(round(self.totals["api_ms"])),
+                          "totalToolDuration": int(round(self.totals["tool_ms"])),
+                          "totalDuration": int(round((self.t - self.t0).total_seconds() * 1000)),
                           "modelUsage": model_usage})
 
 
 def write_subagent(folder, sid, tool_id, start, rnd, w):
     """A web-fetch sub-agent on Haiku with its own log; returns its end time."""
     sub = Writer(rnd, sid, w.cwd, start)
-    sub.usage = w.usage  # the session's cost-state counts sub-agent tokens too
+    sub.usage, sub.totals = w.usage, w.totals  # the session's cost-state counts sub-agent tokens and time too
     sub.request(HAIKU, 0, 380, tools=[("wf-" + tool_id, "WebFetch", {"url": "https://example.com/docs"})],
                 latency=(1.5, 3), write_5m=rnd.randint(3500, 4500), attributionAgent="web-fetch")
     sub.result("wf-" + tool_id, rnd.uniform(0.8, 2.0))
@@ -140,9 +173,9 @@ def write_subagent(folder, sid, tool_id, start, rnd, w):
         r["agentId"] = tool_id
     d = os.path.join(folder, sid, "subagents")
     os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, "agent-%s.jsonl" % tool_id), "w", encoding="utf-8") as f:
+    with open(os.path.join(d, "agent-%s.jsonl" % tool_id), "w", encoding="utf-8", newline="\n") as f:
         for r in sub.recs:
-            f.write(json.dumps(r) + "\n")
+            f.write(line(r))
     with open(os.path.join(d, "agent-%s.meta.json" % tool_id), "w", encoding="utf-8") as f:
         json.dump({"agentType": "web-fetch", "isBuiltIn": True, "description": "Read the vendor docs",
                    "toolUseId": tool_id, "spawnDepth": 1, "model": HAIKU}, f)
@@ -201,9 +234,9 @@ def write_session(root, sid, project, cwd, turns, t0, rnd):
         w.add_usage(OPUS, {"input_tokens": 3, "output_tokens": rnd.randint(10, 40), "cache_read_input_tokens": rnd.randint(9000, 16000),
                            "cache_creation_input_tokens": 0, "cache_creation": {}})
         w.cost_state()  # Claude Code updates the session's cost record as it goes
-    with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8") as f:
+    with open(os.path.join(folder, sid + ".jsonl"), "w", encoding="utf-8", newline="\n") as f:
         for r in w.recs:
-            f.write(json.dumps(r) + "\n")
+            f.write(line(r))
     return w.t
 
 

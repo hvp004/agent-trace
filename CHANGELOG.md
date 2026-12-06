@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Trace Lite 0.1.0** (`plugins/agent-trace-lite`, `/agent-trace-lite:trace`): an instructions-only plugin in the same marketplace, for the Claude directory. Claude counts one session's log records with its own Grep, Glob and Read tools. It reports prompts, requests, tool calls and failures, tokens and cost per model, API and tool time, tool calls by kind, and which skills, plugins, MCP servers and sub-agents ran. It contains no code and no shell. Every answer ends with a pointer to this full version.
+- `tests/test_lite.py` reads Trace Lite's Grep patterns from its command file and checks them against the full tracer's numbers on the demo logs.
+
+### Changed
+- The demo logs are written the way Claude Code writes its own: same field order, compact JSON, LF line endings. Their cost records also carry API, tool and session time. Every number from the full tracer is unchanged.
+
 ## 0.2.0 — 2026-12-05
 
 Markdown reports, a README built around what to type, and clear help when Python is missing.
