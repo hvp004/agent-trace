@@ -24,6 +24,8 @@ per-request spans · token and latency waterfall · skill / MCP / sub-agent roll
 
 agent-trace rebuilds what happened in a session, request by request. It shows each API call with its latency, tokens, cache use and thinking time, each tool call with its duration and errors, and each sub-agent nested where it ran. It also tells you which skill, plugin or MCP server caused each request. It works on sessions you've already had, with no setup, no account and nothing to install besides Python.
 
+**Works with OpenTelemetry.** `/agent-trace:trace --otlp` exports a session as a standard OpenTelemetry trace (OTLP/JSON, using the GenAI naming conventions), so you can open it in a tracing tool you already use. `--otlp-endpoint` sends it straight to anything that accepts OTLP/JSON over HTTP, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo. Hosted services that need an API key, such as Honeycomb, Grafana Cloud or Arize Phoenix, are reached through a Collector, because agent-trace doesn't send keys. All of this is optional. See [OpenTelemetry export](#opentelemetry-export).
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
   <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 7 expanded into requests, an Agent call running a web-fetch sub-agent, Grep and Bash calls (one hatched as waited on you), outlined as the critical path; side cards list the selected span and the slowest turns" src="docs/images/waterfall-dark.png">
@@ -51,9 +53,27 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
 
 ## What you can ask it
 
-The examples on this page come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+agent-trace adds three slash commands to Claude Code. After you [install](#install) it, type one in a Claude Code session, the same way you'd type a prompt. It reads the logs for the folder you're working in, and Claude shows the result with a few notes.
 
-**Which skill (or MCP server, or sub-agent) eats my tokens?** `/agent-trace:rollup`
+| Your question | Type this in Claude Code |
+|---|---|
+| Which skill, MCP server or sub-agent eats my tokens? | `/agent-trace:rollup` |
+| Where did this session's time and money go? | `/agent-trace:trace` |
+| What happened in one turn, step by step? | `/agent-trace:trace --turn 8` |
+| Can I see the session as a timeline? | `/agent-trace:trace --html` |
+| Can I keep a report, or paste it into a PR? | `/agent-trace:trace --md` |
+| What does my plugin's eval score cost? | `/agent-trace:eval-trace eval.json` |
+| Can I see it in my own tracing tool? | `/agent-trace:trace --otlp` |
+
+Every flag is listed under [Commands](#commands). The examples below come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
+
+**Which skill (or MCP server, or sub-agent) eats my tokens?** Type:
+
+```
+/agent-trace:rollup --all-projects
+```
+
+It looks back 7 days (`--days 30` for more). Without `--all-projects` it covers only the folder you're working in.
 
 ```
 Rollup · all projects · last 7 days · 3 sessions · 135 requests · 6.6M in / 94k out · $5.45 API-equivalent
@@ -71,7 +91,13 @@ MCP servers (calls = tool calls; tokens = requests after their results)
   weather                  4     0.8s     1.8s     250k     2.1k     $0.13    2.4%       0
 ```
 
-**Where did this session's time and money go?** `/agent-trace:trace` lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
+**Where did this session's time and money go?** Type:
+
+```
+/agent-trace:trace
+```
+
+It summarizes the newest session in this folder (usually the one you're in; pick another with `--session <id>`). It lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
 
 ```
 Costliest requests
@@ -81,7 +107,14 @@ Slowest tool calls
   turn 7 · Bash · 26.7s · waited on you                           ← you approved it by hand
 ```
 
-**What does my plugin's eval score cost?** `/agent-trace:eval-trace` compares each case with and without the plugin:
+**What does my plugin's eval score cost?** First run the eval in a terminal and keep its traces, then type the command in Claude Code:
+
+```
+claude plugin eval <your-plugin> --keep-temp --json eval.json   # in a terminal
+/agent-trace:eval-trace eval.json                               # in Claude Code
+```
+
+It compares each case with and without the plugin:
 
 ```
 Case shout-bye (with 2 runs / without 2 runs)
@@ -92,7 +125,7 @@ Case shout-bye (with 2 runs / without 2 runs)
   tokens in             22k          11k   +11k (+103%)
 ```
 
-**Can I see it in my own tracing tool?** `--otlp` writes a standard OpenTelemetry trace (GenAI conventions) for Jaeger, Phoenix, Grafana Tempo or Honeycomb. This is optional; agent-trace doesn't need any of them.
+**Can I see it in my own tracing tool?** `/agent-trace:trace --otlp` writes a standard OpenTelemetry trace (GenAI conventions) for Jaeger, Phoenix, Grafana Tempo or Honeycomb. `--otlp-endpoint http://localhost:4318` sends it to a collector instead. This is optional; agent-trace doesn't need any of them.
 
 ## Install
 
@@ -272,6 +305,8 @@ agent-trace needs nothing besides Python. For people who already use an OpenTele
 | sub-agent | `invoke_agent <agent>` | `gen_ai.agent.name` |
 
 Token counts follow the GenAI conventions, where `gen_ai.usage.input_tokens` **includes** cache reads and writes. The cache counts are also given as `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_creation.input_tokens`. Anthropic's `input_tokens` is the uncached part only, so a direct copy would undercount cached requests by about 99%. That uncached count is kept as `agent_trace.usage.uncached_input_tokens`. Anything without a convention is under `agent_trace.*`. The GenAI conventions are still in Development status, so names may change.
+
+`--otlp-endpoint` sends plain OTLP/HTTP JSON with no auth headers. For a backend that needs an API key, or that accepts only protobuf, point it at a local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) and let the Collector add the key and forward the trace.
 
 Span ids are deterministic. The output is checked against the OTLP/JSON encoding rules in the tests (hex ids, nanosecond strings, value types, parent links, a single root), and the send against a stand-in local collector, with no extra dependencies.
 
