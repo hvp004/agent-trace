@@ -7,7 +7,7 @@ First release. Traces for Claude Code sessions and plugin evals, rebuilt from lo
 - `/agent-trace:trace`: a session summary, `--turn N` span trees, `--html` waterfall pages and `--otlp` OpenTelemetry export.
 - `/agent-trace:rollup`: per skill, plugin, MCP server, sub-agent, model and tool, with prices fitted from your own logs.
 - `/agent-trace:eval-trace`: `claude plugin eval` with vs without the plugin, per case.
-- Docs: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Plugin icon. The plugin and marketplace manifests pass `claude plugin validate`.
+- Docs: [How it works](README.md#how-it-works) in the README. Plugin icon. The plugin and marketplace manifests pass `claude plugin validate`.
 - Demo logs (`docs/demo/make_demo_logs.py`): synthetic sessions to try agent-trace without logs of your own. The README examples and screenshots come from them.
 
 The build steps that made up this release follow.
