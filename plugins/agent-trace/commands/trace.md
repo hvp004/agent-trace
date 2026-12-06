@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*), Bash(python:*)
 
 ## Tracer output
 
-!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tracer.py" $ARGUMENTS || python "${CLAUDE_PLUGIN_ROOT}/scripts/tracer.py" $ARGUMENTS`
+!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/tracer.py" --exit-zero $ARGUMENTS || python "${CLAUDE_PLUGIN_ROOT}/scripts/tracer.py" --exit-zero $ARGUMENTS`
 
 ## Your task
 
@@ -30,3 +30,14 @@ If the output has an "OTLP trace" line or a "Sent … spans" line, repeat it as-
 If the output says no session log was found, say so and suggest `--session <id>`.
 
 Do not add numbers that are not in the output, and do not quote prompt text unless the output already contains it.
+
+## If Python is missing
+
+agent-trace needs Python 3.8 or newer. If instead of a report the output shows `python3: command not found` and `python: command not found`, "Python was not found" (the Microsoft Store shortcut on Windows), "No developer tools were found" or `xcode-select` (macOS), or "agent-trace needs Python 3.8 or newer", then ignore the rest of these instructions and:
+- Say that agent-trace needs Python 3.8 or newer and couldn't find it. Quote the line that shows it.
+- Give the one install step for the user's operating system:
+  - macOS: `xcode-select --install` (Apple's command line tools include Python 3), or `brew install python` with Homebrew.
+  - Windows: install Python from https://www.python.org/downloads/ and tick "Add python.exe to PATH", or run `python3` once in a terminal to open its Microsoft Store page.
+  - Linux: `sudo apt install python3` (Debian, Ubuntu) or `sudo dnf install python3` (Fedora).
+- Say to restart Claude Code afterwards, so it sees the new Python, and then run the command again.
+- Do not install anything yourself.

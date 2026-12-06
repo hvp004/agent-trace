@@ -11,11 +11,13 @@ fitted per model from the `cost-state` records Claude Code writes (session cost 
 which determine each model's price per token type exactly. A model that never appears in a cost-state record
 has no price; its requests count toward tokens but not cost, and the output says so.
 """
+import sys
+if sys.version_info < (3, 8):  # checked before anything else, so an old Python gets this line, not a traceback
+    sys.exit("agent-trace needs Python 3.8 or newer; this is Python %d.%d." % tuple(sys.version_info[:2]))
 import argparse
 import json
 import os
 import re
-import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -444,6 +446,7 @@ def main(argv=None):
     ap.add_argument("--days", type=float, default=7, help="only spans from the last N days (default 7; 0 = all)")
     ap.add_argument("--top", type=int, default=10, help="rows per table (default 10; 0 = all)")
     ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--exit-zero", action="store_true", help=argparse.SUPPRESS)  # used by the slash commands
     args = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -483,4 +486,10 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        rc = main()
+    except SystemExit as e:  # argparse errors
+        rc = e.code
+    # The slash commands run `python3 … || python …`; exiting 0 for handled errors keeps that fallback
+    # for "no python3" only, so an ordinary error isn't printed twice.
+    sys.exit(0 if "--exit-zero" in sys.argv[1:] else rc)

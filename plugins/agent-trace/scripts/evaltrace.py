@@ -14,13 +14,15 @@ Run traces are the SDK stream-json format, not session logs: there are no api-re
 start is the previous event's time (approximate), and each message's usage is a mid-stream snapshot (output
 counts come out low). Run totals therefore come from the final `result` record, which is exact.
 """
+import sys
+if sys.version_info < (3, 8):  # checked before anything else, so an old Python gets this line, not a traceback
+    sys.exit("agent-trace needs Python 3.8 or newer; this is Python %d.%d." % tuple(sys.version_info[:2]))
 import argparse
 import glob
 import json
 import os
 import re
 import shutil
-import sys
 import tempfile
 from collections import Counter
 
@@ -391,6 +393,7 @@ def main(argv=None):
     ap.add_argument("--format", choices=("text", "json"), default="text")
     ap.add_argument("--cleanup", action="store_true",
                     help="delete the kept claude-eval-* temp folders this result points to, after reading them")
+    ap.add_argument("--exit-zero", action="store_true", help=argparse.SUPPRESS)  # used by the slash commands
     args = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -420,4 +423,10 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        rc = main()
+    except SystemExit as e:  # argparse errors
+        rc = e.code
+    # The slash commands run `python3 … || python …`; exiting 0 for handled errors keeps that fallback
+    # for "no python3" only, so an ordinary error isn't printed twice.
+    sys.exit(0 if "--exit-zero" in sys.argv[1:] else rc)
