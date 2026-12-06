@@ -20,6 +20,20 @@
         "tokens",
         "local-first"
       ]
+    },
+    {
+      "name": "agent-trace-lite",
+      "source": "./plugins/agent-trace-lite",
+      "description": "See where a Claude Code session's requests, tokens, cost and tool calls went, counted from the logs already on your disk. Instructions only; nothing leaves your machine.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": [
+        "observability",
+        "tokens",
+        "cost",
+        "tracing",
+        "instructions-only"
+      ]
     }
   ]
 }
