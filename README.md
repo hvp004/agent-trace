@@ -24,6 +24,8 @@ per-request spans · token and latency waterfall · skill / MCP / sub-agent roll
 
 agent-trace rebuilds what happened in a session, request by request. It shows each API call with its latency, tokens, cache use and thinking time, each tool call with its duration and errors, and each sub-agent nested where it ran. It also tells you which skill, plugin or MCP server caused each request. It works on sessions you've already had, with no setup, no account and nothing to install besides Python.
 
+**Works with OpenTelemetry.** `/agent-trace:trace --otlp` exports a session as a standard OpenTelemetry trace (OTLP/JSON, using the GenAI naming conventions), so you can open it in a tracing tool you already use. `--otlp-endpoint` sends it straight to anything that accepts OTLP/JSON over HTTP, such as an OpenTelemetry Collector, Jaeger or Grafana Tempo. Hosted services that need an API key, such as Honeycomb, Grafana Cloud or Arize Phoenix, are reached through a Collector, because agent-trace doesn't send keys. All of this is optional. See [OpenTelemetry export](#opentelemetry-export).
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
   <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 7 expanded into requests, an Agent call running a web-fetch sub-agent, Grep and Bash calls (one hatched as waited on you), outlined as the critical path; side cards list the selected span and the slowest turns" src="docs/images/waterfall-dark.png">
@@ -303,6 +305,8 @@ agent-trace needs nothing besides Python. For people who already use an OpenTele
 | sub-agent | `invoke_agent <agent>` | `gen_ai.agent.name` |
 
 Token counts follow the GenAI conventions, where `gen_ai.usage.input_tokens` **includes** cache reads and writes. The cache counts are also given as `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_creation.input_tokens`. Anthropic's `input_tokens` is the uncached part only, so a direct copy would undercount cached requests by about 99%. That uncached count is kept as `agent_trace.usage.uncached_input_tokens`. Anything without a convention is under `agent_trace.*`. The GenAI conventions are still in Development status, so names may change.
+
+`--otlp-endpoint` sends plain OTLP/HTTP JSON with no auth headers. For a backend that needs an API key, or that accepts only protobuf, point it at a local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) and let the Collector add the key and forward the trace.
 
 Span ids are deterministic. The output is checked against the OTLP/JSON encoding rules in the tests (hex ids, nanosecond strings, value types, parent links, a single root), and the send against a stand-in local collector, with no extra dependencies.
 
