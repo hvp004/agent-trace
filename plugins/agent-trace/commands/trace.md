@@ -1,6 +1,6 @@
 ---
 description: Trace a Claude Code session — slowest turns, costliest requests, slowest tools, errors and per-skill rollups; or one turn as a span tree
-argument-hint: "[--session ID] [--turn N] [--html [PATH]] [--otlp [PATH]] [--otlp-endpoint URL] [--content]"
+argument-hint: "[--session ID] [--turn N] [--html [PATH]] [--md [PATH]] [--otlp [PATH]] [--otlp-endpoint URL] [--content]"
 allowed-tools: Bash(python3:*), Bash(python:*)
 ---
 
@@ -22,6 +22,8 @@ If it is a **tree** (it has "└ turn"):
 - End with one line naming the slowest request and the slowest tool call, with their durations.
 
 If the output ends with an "HTML waterfall:" line, end your reply with that path so the user can open the page. Do not open it yourself. If it doesn't, mention once that `--html` writes an interactive waterfall page.
+
+If the output has a "Markdown report:" line, end your reply with that path too. Do not open or print the file.
 
 If the output has an "OTLP trace" line or a "Sent … spans" line, repeat it as-is (path or endpoint, span count, trace id) so the user can find the trace in their OpenTelemetry tool. If it has a "Could not send" line, show it and suggest checking that the collector is running.
 
