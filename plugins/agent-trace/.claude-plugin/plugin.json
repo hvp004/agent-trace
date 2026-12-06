@@ -1,7 +1,7 @@
 {
   "name": "agent-trace",
   "displayName": "Trace",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Traces for every Claude Code session: each API request, tool call and sub-agent as a span tree, rebuilt from the logs already on your disk. Nothing leaves your machine.",
   "author": {
     "name": "Harsh Pandya",
@@ -12,6 +12,7 @@
   "documentationUrl": "https://github.com/hvp004/agent-trace#readme",
   "supportUrl": "https://github.com/hvp004/agent-trace/issues",
   "privacyPolicyUrl": "https://github.com/hvp004/agent-trace#privacy",
+  "icon": "./.claude-plugin/icon.png",
   "license": "MIT",
   "keywords": [
     "observability",
