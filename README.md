@@ -2,7 +2,7 @@
 
 Local-first traces for Claude Code sessions, skills and eval runs. agent-trace rebuilds a full trace of a session from the logs already on your disk: every API request (tokens in, out and cached, latency, thinking time), every tool call (duration, errors), every sub-agent, and which skill or MCP server caused it.
 
-> **Status: early.** The trace model, session summary, rollups, HTML waterfall and OpenTelemetry export work. Eval-run tracing is next.
+> **Status: early.** Every planned piece works: session summary, span tree, rollups, HTML waterfall, OpenTelemetry export and eval-run comparison. Docs and a first release are next.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
@@ -81,6 +81,35 @@ flowchart LR
 - `#turn=N` in the URL opens that turn.
 - The data is embedded in the page, which loads nothing from the network. The same privacy rules apply: prompt text only with `--content`.
 
+### Plugin evals: what does the plugin cost?
+
+`claude plugin eval` scores a plugin against a no-plugin baseline. agent-trace adds what that score costs: time, tokens, requests and tool calls, per case. Run the eval with `--keep-temp` so each run's trace survives:
+
+```
+claude plugin eval ./my-plugin --keep-temp --json eval.json
+/agent-trace:eval-trace eval.json --cleanup
+```
+
+Real output, trimmed (a one-skill test plugin, 2 runs per arm):
+
+```
+Case shout-bye (with 2 runs / without 2 runs)
+                       with      without   delta
+  score                1.00         0.00   +1.00
+  duration             2.4s         1.3s   +1.1s (+81%)
+  cost              $0.0499      $0.0442   +$0.0057 (+13%)
+  requests                2            1   +1 (+100%)
+  tokens in             22k          11k   +11k (+103%)
+  tokens out             90           12   +77 (+620%)
+  skills used (with): evalprobe:shout ×2
+
+Overall with vs without (mean score; time, cost and tokens summed over cases): score +1.00 · cost +$0.0125 (+14%) · time +2.3s (+107%) · tokens in +23k (+104%)
+```
+
+- Run totals (tokens, duration, API time) come from each trace's final `result` record, which is exact. Per-request detail is approximate in eval traces: they have no request-sent records, and their per-message token counts are mid-stream snapshots.
+- Without `--keep-temp` the eval deletes the traces. The comparison then falls back to the eval's own numbers (score, cost, whole-second durations, turns) and says so.
+- `--cleanup` deletes only the `claude-eval-*` folders in the temp directory that this result points to. The eval warns that those folders can hold files the agent wrote, so agent-trace reads only `out/trace.jsonl`.
+
 ### OpenTelemetry export (optional)
 
 agent-trace needs nothing besides Python. If you already use an OpenTelemetry tool (Jaeger, Phoenix, Grafana Tempo, Honeycomb, …), `--otlp` writes the session as a standard **OTLP/JSON** trace file, and `--otlp-endpoint` sends it to a collector you name. The network is used only when you pass that flag.
@@ -130,6 +159,7 @@ Needs Python 3.8 or newer. Standard library only; nothing to install.
 /agent-trace:trace --html                # + the waterfall page, ~/.claude/agent-trace/<session>.html
 /agent-trace:trace --otlp                # + an OpenTelemetry trace file, ~/.claude/agent-trace/<session>.otlp.json
 /agent-trace:trace --otlp-endpoint http://localhost:4318   # + send it to a collector you run (optional)
+/agent-trace:eval-trace eval.json --cleanup   # plugin eval: with vs without, per case
 /agent-trace:rollup                      # this folder, last 7 days
 /agent-trace:rollup --days 30 --all-projects --top 0
 ```
