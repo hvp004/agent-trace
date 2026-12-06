@@ -168,7 +168,7 @@ def is_human_prompt(rec):
 # --- spans -----------------------------------------------------------------------------------
 
 class Span(object):
-    __slots__ = ("kind", "name", "start", "end", "attrs", "children", "error")
+    __slots__ = ("kind", "name", "start", "end", "attrs", "children", "error", "title")
 
     def __init__(self, kind, name, start, end=None, attrs=None, error=False):
         self.kind = kind
@@ -178,6 +178,7 @@ class Span(object):
         self.attrs = attrs or {}
         self.children = []
         self.error = error
+        self.title = None  # session spans only: the name the session list shows
 
     @property
     def duration(self):
@@ -192,7 +193,7 @@ class Span(object):
                 yield s
 
     def to_dict(self):
-        return {
+        d = {
             "kind": self.kind,
             "name": self.name,
             "start": self.start.isoformat() if self.start else None,
@@ -202,6 +203,9 @@ class Span(object):
             "attrs": self.attrs,
             "children": [c.to_dict() for c in self.children],
         }
+        if self.title:
+            d["title"] = self.title
+        return d
 
 
 def _usage_attrs(usage):
@@ -374,6 +378,25 @@ def build_subagent(meta, log, metas, stats, depth, content):
     return sub
 
 
+TITLE_MAX = 80
+
+
+def session_title(recs):
+    """The name Claude Code's session list shows: the latest title you set (/rename), else the latest one it
+    generated. None when the log has neither. Trimmed to one line of TITLE_MAX characters."""
+    found = {}
+    for r in recs:
+        for kind, key in (("custom-title", "customTitle"), ("ai-title", "aiTitle")):
+            v = r.get(key) if r.get("type") == kind else None
+            if isinstance(v, str) and v.strip():
+                found[kind] = v
+    t = found.get("custom-title") or found.get("ai-title")
+    if not t:
+        return None
+    t = " ".join(t.split())
+    return t if len(t) <= TITLE_MAX else t[:TITLE_MAX - 1].rstrip() + "…"
+
+
 def build_trace(path, content=False):
     """Parse one session log into a session span with turn children. Returns (root span, stats dict)."""
     stats = Counter()
@@ -415,6 +438,7 @@ def build_trace(path, content=False):
     root = Span("session", session_id, min(times) if times else None, max(times) if times else None,
                 {"session.id": session_id})
     root.children = turns
+    root.title = session_title(recs)
 
     # totals over every request in the tree (sub-agents included); message ids are already unique per log
     reqs = [s for s in root.walk() if s.kind == "request"]
@@ -520,10 +544,15 @@ def describe(s):
     return "%s · %s" % (line, " · ".join(bits))
 
 
+def session_label(root):
+    """The session id prefix, with its title in brackets when the log has one: 084b8995 (Fix the login bug)."""
+    return "%s (%s)" % (root.name[:8], root.title) if getattr(root, "title", None) else root.name[:8]
+
+
 def session_header(root):
     a = root.attrs
     head = "Session %s · %d turns · %d requests · %d tool calls (%d failed) · %d sub-agents · %s · %s in / %s out" % (
-        root.name[:8], a["claude.turns"], a["claude.requests"], a["claude.tool_calls"], a["claude.tool_errors"],
+        session_label(root), a["claude.turns"], a["claude.requests"], a["claude.tool_calls"], a["claude.tool_errors"],
         a["claude.subagents"], fmt_dur(root.duration), fmt_n(tokens_in(a)), fmt_n(a["gen_ai.usage.output_tokens"]))
     if "claude.cost_usd" in a:
         head += " · $%.2f" % a["claude.cost_usd"]

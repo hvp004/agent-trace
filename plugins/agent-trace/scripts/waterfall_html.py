@@ -4,6 +4,7 @@ Stdlib only. The page loads nothing from the network; its data is embedded as JS
 Bars inside a turn are drawn on that turn's own timeline, so long idle gaps between turns don't
 squash every bar to a sliver. Turn rows themselves are a bar chart of turn durations.
 """
+import html
 import json
 import os
 import sys
@@ -122,7 +123,7 @@ def build_data(root, stats, prices):
     }
     return {
         "session": {
-            "id": root.name, "start": root.start.isoformat() if root.start else None,
+            "id": root.name, "title": root.title, "start": root.start.isoformat() if root.start else None,
             "duration_ms": int(round(root.duration * 1000)), "turns": a["claude.turns"],
             "requests": a["claude.requests"], "tools": a["claude.tool_calls"], "tool_errors": a["claude.tool_errors"],
             "subagents": a["claude.subagents"], "in": tracer.tokens_in(a), "out": a["gen_ai.usage.output_tokens"],
@@ -139,7 +140,8 @@ def build_data(root, stats, prices):
 
 def render_html(data):
     payload = json.dumps(data, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/")
-    title = "agent-trace %s" % data["session"]["id"][:8]
+    s = data["session"]
+    title = html.escape("agent-trace %s" % s["id"][:8] + (" (%s)" % s["title"] if s.get("title") else ""))
     return TEMPLATE.replace("__TITLE__", title).replace("__DATA__", payload)
 
 
@@ -166,6 +168,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system
 header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
 h1{font-size:24px;margin:0}
 h1 .id{color:var(--accent);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+h1 .stitle{color:var(--muted);font-weight:400;font-size:18px}
 .sub{color:var(--muted);margin:4px 0 14px}
 button,select,input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
 button{cursor:pointer}
@@ -215,7 +218,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
 <div class="wrap">
 <header>
   <div>
-    <h1>Session <span class="id" id="sid"></span></h1>
+    <h1>Session <span class="id" id="sid"></span> <span class="stitle" id="stitle"></span></h1>
     <div class="sub" id="when"></div>
   </div>
   <button id="theme" aria-label="Toggle light and dark theme"></button>
@@ -283,6 +286,7 @@ footer{color:var(--muted);font-size:12px;margin-top:24px}
   // header
   var ss = D.session;
   document.getElementById('sid').textContent = ss.id.slice(0, 8);
+  if (ss.title) document.getElementById('stitle').textContent = '(' + ss.title + ')';
   document.getElementById('when').textContent = (ss.start ? new Date(ss.start).toLocaleString() + ' · ' : '') + dur(ss.duration_ms) + ' from first to last record';
   var cost = ss.cost_logged != null ? usd(ss.cost_logged) : (ss.cost_itemized ? '~' + usd(ss.cost_itemized) : '–');
   [[ss.turns, 'turns'], [ss.requests, 'requests'], [ss.tools + (ss.tool_errors ? ' (' + ss.tool_errors + ' ✗)' : ''), 'tool calls'],
