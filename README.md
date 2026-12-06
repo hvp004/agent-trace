@@ -29,6 +29,25 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
   <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 7 expanded into requests, an Agent call running a web-fetch sub-agent, Grep and Bash calls (one hatched as waited on you), outlined as the critical path; side cards list the selected span and the slowest turns" src="docs/images/waterfall-dark.png">
 </picture>
 
+## Index
+1. [What you can ask it](#what-you-can-ask-it)
+2. [Install](#install)
+3. [Commands](#commands)
+4. [Try it without your own logs](#try-it-without-your-own-logs)
+5. [How it works](#how-it-works)
+   - [Data sources](#data-sources)
+   - [Linking records into spans](#linking-records-into-spans)
+   - [The span model](#the-span-model)
+   - [Cost without a price table](#cost-without-a-price-table)
+   - [Rollups](#rollups)
+   - [The waterfall page](#the-waterfall-page)
+   - [Plugin evals](#plugin-evals)
+   - [OpenTelemetry export](#opentelemetry-export)
+   - [Limits](#limits)
+6. [Privacy](#privacy)
+7. [Development](#development)
+8. [License](#license)
+
 ## What you can ask it
 
 The examples on this page come from the [demo logs](#try-it-without-your-own-logs) (synthetic sessions), not from anyone's real usage.
@@ -113,17 +132,6 @@ python plugins/agent-trace/scripts/tracer.py --root demo-logs --session 7d3e --h
 ## How it works
 
 agent-trace reads the logs Claude Code already writes, links their records into spans, and builds every output from that one span tree. This section covers each step, the choices behind it and the limits.
-
-- [Data sources](#data-sources)
-- [Linking records into spans](#linking-records-into-spans)
-- [The span model](#the-span-model)
-- [Cost without a price table](#cost-without-a-price-table)
-- [Rollups](#rollups)
-- [The waterfall page](#the-waterfall-page)
-- [Plugin evals](#plugin-evals)
-- [OpenTelemetry export](#opentelemetry-export)
-- [Limits](#limits)
-- [Privacy](#privacy)
 
 ```mermaid
 flowchart LR
