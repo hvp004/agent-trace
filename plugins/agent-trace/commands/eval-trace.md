@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*), Bash(python:*)
 
 ## Eval comparison
 
-!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evaltrace.py" $ARGUMENTS || python "${CLAUDE_PLUGIN_ROOT}/scripts/evaltrace.py" $ARGUMENTS`
+!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evaltrace.py" --exit-zero $ARGUMENTS || python "${CLAUDE_PLUGIN_ROOT}/scripts/evaltrace.py" --exit-zero $ARGUMENTS`
 
 ## Your task
 
@@ -20,3 +20,14 @@ The text above is agent-trace's comparison of a `claude plugin eval` run: for ea
 - If no eval result was found, say so and give the same two commands.
 
 Do not add numbers that are not in the output.
+
+## If Python is missing
+
+agent-trace needs Python 3.8 or newer. If instead of a report the output shows `python3: command not found` and `python: command not found`, "Python was not found" (the Microsoft Store shortcut on Windows), "No developer tools were found" or `xcode-select` (macOS), or "agent-trace needs Python 3.8 or newer", then ignore the rest of these instructions and:
+- Say that agent-trace needs Python 3.8 or newer and couldn't find it. Quote the line that shows it.
+- Give the one install step for the user's operating system:
+  - macOS: `xcode-select --install` (Apple's command line tools include Python 3), or `brew install python` with Homebrew.
+  - Windows: install Python from https://www.python.org/downloads/ and tick "Add python.exe to PATH", or run `python3` once in a terminal to open its Microsoft Store page.
+  - Linux: `sudo apt install python3` (Debian, Ubuntu) or `sudo dnf install python3` (Fedora).
+- Say to restart Claude Code afterwards, so it sees the new Python, and then run the command again.
+- Do not install anything yourself.

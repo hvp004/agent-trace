@@ -15,12 +15,14 @@ Span tree:
     │ └ subagent    for Agent/Task calls: the sub-agent's own turn-less trace (requests, tools, sub-agents)
     └ event         compaction boundaries, API errors without a request
 """
+import sys
+if sys.version_info < (3, 8):  # checked before anything else, so an old Python gets this line, not a traceback
+    sys.exit("agent-trace needs Python 3.8 or newer; this is Python %d.%d." % tuple(sys.version_info[:2]))
 import argparse
 import bisect
 import json
 import os
 import re
-import sys
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -569,6 +571,7 @@ def main(argv=None):
                     help="also write an OpenTelemetry OTLP/JSON trace file (default ~/.claude/agent-trace/<session>.otlp.json)")
     ap.add_argument("--otlp-endpoint", metavar="URL",
                     help="also send the trace to this OTLP/HTTP collector, e.g. http://localhost:4318 (opt-in network use)")
+    ap.add_argument("--exit-zero", action="store_true", help=argparse.SUPPRESS)  # used by the slash commands
     args = ap.parse_args(argv)
 
     try:  # piped output on Windows defaults to the ANSI code page, which has no box-drawing characters
@@ -629,4 +632,10 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        rc = main()
+    except SystemExit as e:  # argparse errors
+        rc = e.code
+    # The slash commands run `python3 … || python …`; exiting 0 for handled errors keeps that fallback
+    # for "no python3" only, so an ordinary error isn't printed twice.
+    sys.exit(0 if "--exit-zero" in sys.argv[1:] else rc)

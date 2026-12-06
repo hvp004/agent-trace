@@ -70,6 +70,17 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
 
 Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Windows. Nothing runs in the background, and agent-trace reads only the logs Claude Code already keeps.
 
+**Don't have Python?** Claude Code doesn't need it, so you might not. Without it, the commands tell you so and show the install step for your system:
+
+| System | Install |
+|---|---|
+| macOS | `xcode-select --install` (Apple's command line tools include Python 3), or `brew install python` |
+| Windows | the installer from [python.org](https://www.python.org/downloads/), with "Add python.exe to PATH" ticked |
+| Debian, Ubuntu | `sudo apt install python3` |
+| Fedora | `sudo dnf install python3` |
+
+Restart Claude Code afterwards so it finds the new Python.
+
 ### No logs yet? Try the demo
 
 `docs/demo/make_demo_logs.py` writes three synthetic sessions with every feature in them: skills, an MCP server, a sub-agent, approval waits, a compaction, API and tool errors, and cost records. Every example on this page was made from them, and the scripts run on them directly, outside Claude Code:
@@ -127,7 +138,7 @@ MCP servers (calls = tool calls; tokens = requests after their results)
 /agent-trace:trace
 ```
 
-It summarizes the newest session in this folder (usually the one you're in; pick another with `--session <id>`). It lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
+It summarizes the newest session in this folder (usually the one you're in; pick another with `--session <id>`). It lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree (turn N starts with your Nth prompt; the summary labels everything with its turn number), `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
 
 ```
 Costliest requests
@@ -162,7 +173,7 @@ Case shout-bye (with 2 runs / without 2 runs)
 ```
 /agent-trace:trace                        # summary of the newest session in this folder
 /agent-trace:trace --session <id>         # any session; an id prefix is fine
-/agent-trace:trace --turn 6               # one turn as a span tree
+/agent-trace:trace --turn 6               # turn 6 (your 6th prompt and all it caused) as a span tree
 /agent-trace:trace --html                 # + the waterfall page  (~/.claude/agent-trace/<session>.html)
 /agent-trace:trace --md                   # + a Markdown report   (~/.claude/agent-trace/<session>.md)
 /agent-trace:trace --otlp                 # + an OpenTelemetry file (~/.claude/agent-trace/<session>.otlp.json)

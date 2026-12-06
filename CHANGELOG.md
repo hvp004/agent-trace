@@ -5,6 +5,11 @@
 ### Added
 - `/agent-trace:trace --md [PATH]` (`scripts/md_report.py`): the session summary as a Markdown report, written to `~/.claude/agent-trace/<session>.md` by default. It has tables for slowest turns, costliest requests, slowest tool calls, errors and every rollup, plus the full span tree in a collapsed block. Cell text is escaped; prompts appear only with `--content`.
 - `rollup.session_summary()`: the summary's numbers as data, shared by the terminal and Markdown output. The terminal summary is unchanged.
+- Missing Python: when neither `python3` nor `python` runs (including the Windows Store shortcut and the macOS command-line-tools stub), the slash commands say agent-trace needs Python 3.8+ and give the install step for your system. The README's Quick start has the same table.
+- The command scripts check the Python version first, so Python older than 3.8 gets a one-line message instead of a traceback.
+
+### Fixed
+- An ordinary error (such as "no session log found") printed twice from a slash command, because the `python3 … || python …` fallback re-ran the script. The commands now pass a hidden `--exit-zero` flag, so the fallback runs only when `python3` itself can't.
 
 ## 0.1.0 — 2026-12-05
 
