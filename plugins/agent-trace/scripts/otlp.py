@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling import
 import rollup  # noqa: E402
 import tracer  # noqa: E402
 
-VERSION = "0.0.1"
+VERSION = "0.1.0"
 KIND_INTERNAL, KIND_CLIENT = 1, 3
 STATUS_ERROR = 2
 

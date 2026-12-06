@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-05
+
+First release. Traces for Claude Code sessions and plugin evals, rebuilt from local logs. Python standard library only.
+
+- `/agent-trace:trace`: a session summary, `--turn N` span trees, `--html` waterfall pages and `--otlp` OpenTelemetry export.
+- `/agent-trace:rollup`: per skill, plugin, MCP server, sub-agent, model and tool, with prices fitted from your own logs.
+- `/agent-trace:eval-trace`: `claude plugin eval` with vs without the plugin, per case.
+- Docs: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md). Plugin icon. The plugin and marketplace manifests pass `claude plugin validate`.
+- Demo logs (`docs/demo/make_demo_logs.py`): synthetic sessions to try agent-trace without logs of your own. The README examples and screenshots come from them.
+
+The build steps that made up this release follow.
 
 ### Added (step 5: eval-run tracing)
 - `/agent-trace:eval-trace [eval.json | results folder] [--cleanup]` (`scripts/evaltrace.py`): compares a `claude plugin eval` run's plugin arm with its no-plugin baseline, per case. It covers score, pass rate, duration, API time, cost, turns, requests, tokens in/out, tool calls, tool errors and skills used, with absolute and % deltas, plus an overall line (mean score; time, cost and tokens summed).
