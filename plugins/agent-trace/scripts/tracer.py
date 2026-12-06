@@ -563,6 +563,8 @@ def main(argv=None):
     ap.add_argument("--content", action="store_true", help="include prompt text and sub-agent descriptions")
     ap.add_argument("--html", nargs="?", const="", metavar="PATH",
                     help="also write the HTML waterfall (default ~/.claude/agent-trace/<session>.html)")
+    ap.add_argument("--md", nargs="?", const="", metavar="PATH",
+                    help="also write a Markdown report (default ~/.claude/agent-trace/<session>.md)")
     ap.add_argument("--otlp", nargs="?", const="", metavar="PATH",
                     help="also write an OpenTelemetry OTLP/JSON trace file (default ~/.claude/agent-trace/<session>.otlp.json)")
     ap.add_argument("--otlp-endpoint", metavar="URL",
@@ -581,13 +583,17 @@ def main(argv=None):
     root, stats = build_trace(path, content=args.content)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling modules, also under `python -I`
     notes = []
-    if args.html is not None or args.otlp is not None or args.otlp_endpoint:
+    if args.html is not None or args.md is not None or args.otlp is not None or args.otlp_endpoint:
         import rollup
         prices = rollup.load_prices(args.root)
         if args.html is not None:
             import waterfall_html
             out = args.html or waterfall_html.default_path(root.name)
             notes.append("HTML waterfall: %s" % waterfall_html.write_html(root, stats, prices, out))
+        if args.md is not None:
+            import md_report
+            out = args.md or md_report.default_path(root.name)
+            notes.append("Markdown report: %s" % md_report.write_md(root, stats, prices, out, session_file=path))
         if args.otlp is not None or args.otlp_endpoint:
             import otlp
             req = otlp.build_request(root, prices)

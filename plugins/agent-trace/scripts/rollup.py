@@ -356,62 +356,81 @@ def unpriced_models(roots, prices):
             and (tokens_in(s.attrs) or s.attrs.get("gen_ai.usage.output_tokens"))}
 
 
-def render_session_summary(root, stats, prices, top=5):
-    """Terminal summary of one session: slowest turns, costliest requests, slowest tools, errors, rollups."""
-    lines = [tracer.session_header(root)]
+def session_summary(root, stats, prices, top=5):
+    """The numbers behind a session summary, shared by the text and Markdown reports."""
     cost = itemized_cost(root, prices)
+    out = {"header": tracer.session_header(root), "background": background_line(cost, background_cost([root], prices))}
     if cost and "claude.cost_usd" not in root.attrs:
-        lines[0] += " · ~$%.2f" % cost
-    bg = background_line(cost, background_cost([root], prices))
-    if bg:
-        lines.append(bg)
+        out["header"] += " · ~$%.2f" % cost
 
+    out["turns"] = []
     turns = [t for t in root.children if t.attrs.get("claude.turn")]
-    if turns:
-        lines += ["", "Slowest turns"]
-        for t in sorted(turns, key=lambda t: -t.duration)[:top]:
-            reqs = [x for x in t.walk() if x.kind == "request"]
-            c = sum(request_cost(x.attrs, prices) or 0 for x in reqs)
-            lines.append("  %s · %s · %d requests · %s in · %s out%s%s" % (
-                t.name, tracer.fmt_dur(t.duration), len(reqs), tracer.fmt_n(sum(tokens_in(x.attrs) for x in reqs)),
-                tracer.fmt_n(sum(x.attrs.get("gen_ai.usage.output_tokens", 0) for x in reqs)),
-                " · $%.2f" % c if c else "", " · ✗" if t.error else ""))
+    for t in sorted(turns, key=lambda t: -t.duration)[:top]:
+        reqs = [x for x in t.walk() if x.kind == "request"]
+        out["turns"].append({
+            "name": t.name, "turn": t.attrs["claude.turn"], "duration": t.duration, "requests": len(reqs),
+            "tokens_in": sum(tokens_in(x.attrs) for x in reqs),
+            "tokens_out": sum(x.attrs.get("gen_ai.usage.output_tokens", 0) for x in reqs),
+            "cost": sum(request_cost(x.attrs, prices) or 0 for x in reqs), "error": t.error,
+            "prompt": t.attrs.get("claude.prompt")})
 
     spans = list(with_turns(root))
     reqs = [(n, s) for n, s in spans if s.kind == "request"]
-    if reqs:
-        lines += ["", "Costliest requests"]
-        ranked = sorted(reqs, key=lambda p: -(request_cost(p[1].attrs, prices) or 0) - tokens_in(p[1].attrs) * 1e-12)
-        for n, s in ranked[:top]:
-            c = request_cost(s.attrs, prices)
-            extra = [s.attrs[k] for k in ("claude.skill", "claude.agent") if s.attrs.get(k)]
-            lines.append("  turn %d · %s · %s · %s in · %s out%s%s" % (
-                n, s.name, tracer.fmt_dur(s.duration), tracer.fmt_n(tokens_in(s.attrs)),
-                tracer.fmt_n(s.attrs.get("gen_ai.usage.output_tokens", 0)), " · $%.3f" % c if c is not None else "",
-                "".join(" · " + e for e in extra)))
-    tools = [(n, s) for n, s in spans if s.kind == "tool"]
-    if tools:
-        lines += ["", "Slowest tool calls"]
-        for n, s in sorted(tools, key=lambda p: -p[1].duration)[:top]:
-            flags = (" · waited on you" if s.attrs.get("claude.waited_on_user") else "") + (" · ✗" if s.error else "")
-            lines.append("  turn %d · %s · %s%s" % (n, s.name, tracer.fmt_dur(s.duration), flags))
+    ranked = sorted(reqs, key=lambda p: -(request_cost(p[1].attrs, prices) or 0) - tokens_in(p[1].attrs) * 1e-12)
+    out["requests"] = [{
+        "turn": n, "model": s.name, "duration": s.duration, "tokens_in": tokens_in(s.attrs),
+        "tokens_out": s.attrs.get("gen_ai.usage.output_tokens", 0), "cost": request_cost(s.attrs, prices),
+        "caused_by": [s.attrs[k] for k in ("claude.skill", "claude.agent") if s.attrs.get(k)]} for n, s in ranked[:top]]
+    tools = sorted([(n, s) for n, s in spans if s.kind == "tool"], key=lambda p: -p[1].duration)
+    out["tools"] = [{"turn": n, "name": s.name, "duration": s.duration,
+                     "waited_on_user": bool(s.attrs.get("claude.waited_on_user")), "error": s.error}
+                    for n, s in tools[:top]]
     errs = defaultdict(int)
     for _, s in spans:
         if s.error and s.kind == "tool":
             errs[s.name] += 1
         elif s.error and s.kind == "request":
             errs["API " + str(s.attrs.get("error.type"))] += 1
-    if errs:
-        lines += ["", "Errors: " + " · ".join("%s ×%d" % (k, v) for k, v in sorted(errs.items(), key=lambda p: -p[1]))]
+    out["errors"] = sorted(errs.items(), key=lambda p: -p[1])
 
     groups, total = rollup([root], prices)
-    table = rows(groups, total, top=top)
-    lines += ["", headline(table)]
+    out["table"] = rows(groups, total, top=top)
+    out["headline"] = headline(out["table"])
+    out["unpriced"] = sorted(unpriced_models([root], prices))
+    return out
+
+
+def render_session_summary(root, stats, prices, top=5):
+    """Terminal summary of one session: slowest turns, costliest requests, slowest tools, errors, rollups."""
+    d = session_summary(root, stats, prices, top)
+    lines = [d["header"]]
+    if d["background"]:
+        lines.append(d["background"])
+    if d["turns"]:
+        lines += ["", "Slowest turns"]
+        for t in d["turns"]:
+            lines.append("  %s · %s · %d requests · %s in · %s out%s%s" % (
+                t["name"], tracer.fmt_dur(t["duration"]), t["requests"], tracer.fmt_n(t["tokens_in"]),
+                tracer.fmt_n(t["tokens_out"]), " · $%.2f" % t["cost"] if t["cost"] else "", " · ✗" if t["error"] else ""))
+    if d["requests"]:
+        lines += ["", "Costliest requests"]
+        for r in d["requests"]:
+            lines.append("  turn %d · %s · %s · %s in · %s out%s%s" % (
+                r["turn"], r["model"], tracer.fmt_dur(r["duration"]), tracer.fmt_n(r["tokens_in"]),
+                tracer.fmt_n(r["tokens_out"]), " · $%.3f" % r["cost"] if r["cost"] is not None else "",
+                "".join(" · " + e for e in r["caused_by"])))
+    if d["tools"]:
+        lines += ["", "Slowest tool calls"]
+        for t in d["tools"]:
+            flags = (" · waited on you" if t["waited_on_user"] else "") + (" · ✗" if t["error"] else "")
+            lines.append("  turn %d · %s · %s%s" % (t["turn"], t["name"], tracer.fmt_dur(t["duration"]), flags))
+    if d["errors"]:
+        lines += ["", "Errors: " + " · ".join("%s ×%d" % (k, v) for k, v in d["errors"])]
+    lines += ["", d["headline"]]
     for dim in ("skill", "mcp", "agent", "model"):
-        lines += render_table(dim, table[dim])
-    unp = unpriced_models([root], prices)
-    if unp:
-        lines += ["", "* no fitted price for %s." % ", ".join(sorted(unp))]
+        lines += render_table(dim, d["table"][dim])
+    if d["unpriced"]:
+        lines += ["", "* no fitted price for %s." % ", ".join(d["unpriced"])]
     return "\n".join(lines)
 
 

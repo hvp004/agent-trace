@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `/agent-trace:trace --md [PATH]` (`scripts/md_report.py`): the session summary as a Markdown report, written to `~/.claude/agent-trace/<session>.md` by default. It has tables for slowest turns, costliest requests, slowest tool calls, errors and every rollup, plus the full span tree in a collapsed block. Cell text is escaped; prompts appear only with `--content`.
+- `rollup.session_summary()`: the summary's numbers as data, shared by the terminal and Markdown output. The terminal summary is unchanged.
+
 ## 0.1.0 — 2026-12-05
 
 First release. Traces for Claude Code sessions and plugin evals, rebuilt from local logs. Python standard library only.

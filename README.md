@@ -41,6 +41,7 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
    - [Cost without a price table](#cost-without-a-price-table)
    - [Rollups](#rollups)
    - [The waterfall page](#the-waterfall-page)
+   - [The Markdown report](#the-markdown-report)
    - [Plugin evals](#plugin-evals)
    - [OpenTelemetry export](#opentelemetry-export)
    - [Limits](#limits)
@@ -70,7 +71,7 @@ MCP servers (calls = tool calls; tokens = requests after their results)
   weather                  4     0.8s     1.8s     250k     2.1k     $0.13    2.4%       0
 ```
 
-**Where did this session's time and money go?** `/agent-trace:trace` lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, and `--html` writes the waterfall page above.
+**Where did this session's time and money go?** `/agent-trace:trace` lists the slowest turns, the costliest requests, the slowest tool calls and the errors. `--turn N` shows one turn as a tree, `--html` writes the waterfall page above, and `--md` saves the summary as a Markdown report.
 
 ```
 Costliest requests
@@ -109,6 +110,7 @@ Needs Python 3.8 or newer, standard library only. Works on macOS, Linux and Wind
 /agent-trace:trace --session <id>         # any session; an id prefix is fine
 /agent-trace:trace --turn 6               # one turn as a span tree
 /agent-trace:trace --html                 # + the waterfall page  (~/.claude/agent-trace/<session>.html)
+/agent-trace:trace --md                   # + a Markdown report   (~/.claude/agent-trace/<session>.md)
 /agent-trace:trace --otlp                 # + an OpenTelemetry file (~/.claude/agent-trace/<session>.otlp.json)
 /agent-trace:trace --otlp-endpoint http://localhost:4318   # + send it to a collector you run
 /agent-trace:rollup                       # this folder, last 7 days
@@ -151,6 +153,7 @@ flowchart LR
   T --> R["rollups"]
   F --> R
   T --> H["HTML waterfall"]
+  T --> M["Markdown report"]
   T --> O["OTLP/JSON"]
   T --> C["eval comparison"]
 ```
@@ -227,6 +230,14 @@ Prices aren't hard-coded. Claude Code writes `cost-state` records that hold a se
 - **Critical path.** Walking back from the end of a turn, it repeatedly takes the span that ended last before the current point. The result is the chain of spans that decided when the turn finished. Parallel calls that finished early drop off it, and it continues into sub-agents. Claude Code turns are mostly sequential, so most spans are on the path.
 - **Controls:** expand / collapse all; toggles for requests, tools, sub-agents and events; errors only; critical path only; skill and MCP-server filters; name search; a details panel; slowest turns and the 10 costliest requests (click to jump). `#turn=N` opens a turn directly.
 - The data is embedded as JSON and escaped so it can't break out of its script tag. The page loads nothing from the network. Dark by default with a light toggle; readable at phone width.
+
+### The Markdown report
+
+`/agent-trace:trace --md` writes the session summary to `~/.claude/agent-trace/<session>.md`, or to a path you give, so you can keep it, diff it or paste it into a PR or issue. The terminal summary still prints.
+
+- **Same numbers as the summary**, laid out as tables: slowest turns, costliest requests, slowest tool calls, errors, then rollups per skill, plugin, MCP server, sub-agent, model and tool (top 10 each).
+- **The full span tree** sits at the end in a collapsed `<details>` block, so the report stays short when rendered.
+- Names and text in table cells are escaped, so a `|` or `*` in a tool name or prompt can't break a table. Prompts show up only with `--content`.
 
 ### Plugin evals
 
