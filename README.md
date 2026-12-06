@@ -1,12 +1,32 @@
+<div align="center">
+
 # agent-trace
 
-**Traces for every Claude Code session, skill and plugin eval, built from the logs already on your disk.**
+**Traces for every Claude Code session, skill and plugin eval, built from the logs already on your disk**<br>
+per-request spans · token and latency waterfall · skill / MCP / sub-agent rollups · OpenTelemetry export · plugin-eval tracing
+
+[![tests](https://github.com/hvp004/agent-trace/actions/workflows/tests.yml/badge.svg)](https://github.com/hvp004/agent-trace/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/badge/release-v0.1.0-3fb950?logo=github&logoColor=white)](https://github.com/hvp004/agent-trace/releases/tag/agent-trace--v0.1.0)
+
+![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=claude&logoColor=white)
+![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-GenAI_semconv-425CC7?logo=opentelemetry&logoColor=white)
+![claude plugin eval](https://img.shields.io/badge/claude_plugin_eval-with_vs_without-8A2BE2)
+![Local-first](https://img.shields.io/badge/local--first-no_backend-1B3139)
+![Privacy](https://img.shields.io/badge/privacy-metadata_only-3fb950)
+<br>
+![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-stdlib_only-3fb950)
+![Tests](https://img.shields.io/badge/tested_with-unittest-0A9EDC)
+![CI](https://img.shields.io/badge/CI-Linux_%C2%B7_macOS_%C2%B7_Windows-2088FF?logo=githubactions&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-D4AF37)
+
+</div>
 
 agent-trace rebuilds what happened in a session, request by request. It shows each API call with its latency, tokens, cache use and thinking time, each tool call with its duration and errors, and each sub-agent nested where it ran. It also tells you which skill, plugin or MCP server caused each request. It works on sessions you've already had, with no setup, no account and nothing to install besides Python.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/waterfall-light.png">
-  <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 6 expanded into a request, an Agent call running a web-fetch sub-agent, and a second request, outlined as the critical path; side cards list the slowest turns and most expensive requests" src="docs/images/waterfall-dark.png">
+  <img alt="HTML waterfall of a session: turn rows as a duration bar chart; turn 7 expanded into requests, an Agent call running a web-fetch sub-agent, Grep and Bash calls (one hatched as waited on you), outlined as the critical path; side cards list the selected span and the slowest turns" src="docs/images/waterfall-dark.png">
 </picture>
 
 ## What you can ask it
