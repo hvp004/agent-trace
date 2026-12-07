@@ -47,6 +47,7 @@ agent-trace rebuilds what happened in a session, request by request. It shows ea
    - [The Markdown report](#the-markdown-report)
    - [Plugin evals](#plugin-evals)
    - [OpenTelemetry export](#opentelemetry-export)
+   - [Connectors: CSV, JSON Lines, DuckDB, Iceberg, your own](#connectors-csv-json-lines-duckdb-iceberg-your-own)
    - [Limits](#limits)
 7. [Development](#development)
 8. [License](#license)
@@ -180,6 +181,8 @@ Case shout-bye (with 2 runs / without 2 runs)
 /agent-trace:trace --md                   # + a Markdown report   (~/.claude/agent-trace/<session>.md)
 /agent-trace:trace --otlp                 # + an OpenTelemetry file (~/.claude/agent-trace/<session>.otlp.json)
 /agent-trace:trace --otlp-endpoint http://localhost:4318   # + send it to a collector you run
+/agent-trace:trace --export csv           # + the spans through a connector: csv, jsonl, duckdb, iceberg, otlp or your own
+/agent-trace:trace --list-exporters       # every connector, with its default location
 /agent-trace:rollup                       # this folder, last 7 days
 /agent-trace:rollup --days 30 --all-projects --top 0
 /agent-trace:eval-trace eval.json --cleanup                # after: claude plugin eval <plugin> --keep-temp --json eval.json
@@ -199,6 +202,10 @@ Every output is a plain file or plain text, so it goes where you already work:
 | GitHub PRs and issues, wikis, notes | `--md` writes a Markdown report that renders there |
 | Any browser, offline | `--html` writes one self-contained page |
 | Scripts and notebooks | `--format json` on `tracer.py`, `rollup.py` and `evaltrace.py` |
+| Spreadsheets, pandas, DuckDB, Spark | `--export csv` or `--export jsonl`: one row per span |
+| SQL across all your sessions | `--export duckdb` (needs `pip install duckdb`) collects every session in one `spans` table |
+| A lakehouse: Spark, Trino, Snowflake and other Iceberg engines | `--export iceberg` (needs `pip install "pyiceberg[sql-sqlite,pyarrow]"`) writes an Apache Iceberg table |
+| Anything else | a connector you write: one Python file, see [docs/CONNECTORS.md](docs/CONNECTORS.md) |
 
 The OpenTelemetry output follows the GenAI semantic conventions and is checked against the OTLP/JSON encoding rules in the tests, not against each tool. Span names and attributes are listed under [OpenTelemetry export](#opentelemetry-export).
 
@@ -354,6 +361,21 @@ Token counts follow the GenAI conventions, where `gen_ai.usage.input_tokens` **i
 `--otlp-endpoint` sends plain OTLP/HTTP JSON with no auth headers. For a backend that needs an API key, or that accepts only protobuf, point it at a local [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) and let the Collector add the key and forward the trace.
 
 Span ids are deterministic. The output is checked against the OTLP/JSON encoding rules in the tests (hex ids, nanosecond strings, value types, parent links, a single root), and the send against a stand-in local collector, with no extra dependencies.
+
+### Connectors: CSV, JSON Lines, DuckDB, Iceberg, your own
+
+`--export FORMAT[=PATH]` runs a connector. Every tabular connector writes the same flat table, one row per span, with timing, tokens, cost, errors, turn, model and what caused the span. Span ids match the OpenTelemetry export, so outputs join.
+
+| Connector | Writes | Needs |
+|---|---|---|
+| `csv`, `jsonl` | one file per session | nothing |
+| `otlp` | the OTLP/JSON file, same as `--otlp` | nothing |
+| `duckdb` | table `spans` in `~/.claude/agent-trace/traces.duckdb`, every session | `pip install duckdb` |
+| `iceberg` | Iceberg table `agent_trace.spans` in `~/.claude/agent-trace/iceberg/` with a SQLite catalog | `pip install "pyiceberg[sql-sqlite,pyarrow]"` |
+
+The core stays standard-library only. DuckDB and Iceberg load their library only when asked; without it, that export is skipped with the install command. Database connectors replace a session's rows on re-export, so nothing is counted twice.
+
+A connector is one Python file in `~/.claude/agent-trace/exporters/`, about 20 lines with a working example included. [docs/CONNECTORS.md](docs/CONNECTORS.md) has the column list, SQL examples and how to write one.
 
 ### Limits
 
