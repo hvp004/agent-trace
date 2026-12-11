@@ -1,6 +1,6 @@
 ---
 description: Trace a Claude Code session — slowest turns, costliest requests, slowest tools, errors and per-skill rollups; or one turn as a span tree
-argument-hint: "[--session ID] [--turn N] [--html [PATH]] [--md [PATH]] [--otlp [PATH]] [--otlp-endpoint URL] [--content]"
+argument-hint: "[--session ID] [--turn N] [--html [PATH]] [--md [PATH]] [--otlp [PATH]] [--otlp-endpoint URL] [--export FORMAT[=PATH]] [--list-exporters] [--content]"
 allowed-tools: Bash(python3:*), Bash(python:*)
 ---
 
@@ -26,6 +26,12 @@ If the output ends with an "HTML waterfall:" line, end your reply with that path
 If the output has a "Markdown report:" line, end your reply with that path too. Do not open or print the file.
 
 If the output has an "OTLP trace" line or a "Sent … spans" line, repeat it as-is (path or endpoint, span count, trace id) so the user can find the trace in their OpenTelemetry tool. If it has a "Could not send" line, show it and suggest checking that the collector is running.
+
+If the output has export lines ("JSON Lines (", "CSV (", "DuckDB (", "Iceberg (", or a custom connector's line), repeat each one as-is so the user can find the file or table. If it has a "Skipped … export" line, show it with its install command and say the other outputs were still written; do not install anything yourself. If it has an "export failed" or "Skipped exporter" line, show it as-is.
+
+If the output is the list of export formats (it starts with "Export formats"), show it inside one code block, unchanged, and stop.
+
+If the output says "unknown export format", show that line and suggest `--list-exporters`.
 
 If the output says no session log was found, say so and suggest `--session <id>`.
 
