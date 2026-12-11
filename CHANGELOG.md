@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- **Trace Lite 0.1.0** (`plugins/agent-trace-lite`, `/agent-trace-lite:trace`): an instructions-only plugin in the same marketplace, for the Claude directory. Claude counts one session's log records with its own Grep, Glob and Read tools. It reports prompts, requests, tool calls and failures, tokens and cost per model, API and tool time, tool calls by kind, and which skills, plugins, MCP servers and sub-agents ran. It contains no code and no shell. Every answer ends with a pointer to this full version.
+- **Trace Lite 0.1.0** (`plugins/agent-trace-lite`, `/agent-trace-lite:trace`): an instructions-only plugin in the same marketplace, for the Claude directory. Claude counts one session's log records with its own Grep, Glob and Read tools. It reports prompts, requests, tool calls and failures, tokens and cost per model, API and tool time, tool calls by kind, and which skills, plugins, MCP servers and sub-agents ran. It contains no code and no shell.
 - `tests/test_lite.py` reads Trace Lite's Grep patterns from its command file and checks them against the full tracer's numbers on the demo logs.
 
 - **Session names.** The terminal summary, the waterfall page (header and browser tab), the Markdown report and `--format json` show the session's name in brackets after its id, e.g. `Session 084b8995 (Fix the login bug)`: your `/rename` title, else the one Claude Code generated. The OpenTelemetry export leaves it out.
@@ -14,6 +14,8 @@
 ### Fixed
 - **Trace Lite 0.1.1**: picks the newest session. It assumed Glob lists the newest file first, but Glob can list the oldest first, so the default report could be about the wrong session. It now compares the times of the logs' last records.
 - Trace Lite 0.1.1 also drops text the Claude directory's automatic check refused in 0.1.0: install commands, the argument variable and a link to another README. Its counts are unchanged.
+- **Trace Lite 0.1.2**: the search for the newest session, added in 0.1.1, could pull prompt text into the conversation from log records that keep text after their time. It now matches only records without any.
+- Trace Lite 0.1.2 no longer ends its answers with a note about the full plugin, and its README has three worked examples.
 
 ## 0.2.0 — 2026-12-05
 
