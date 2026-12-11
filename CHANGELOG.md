@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Added
+- **Connectors** (`scripts/exporters/`): `/agent-trace:trace --export FORMAT[=PATH]` writes the session's spans in any format, and `--list-exporters` lists them.
+  - Built in: `otlp` (same as `--otlp`), `jsonl` and `csv` (standard library), plus `duckdb` (a `spans` table that collects every session) and `iceberg` (an Apache Iceberg table with a local SQLite catalog).
+  - DuckDB and Iceberg are optional. They import their library only when used; if it's missing, the export is skipped with the install command, and the rest still runs. The core still needs nothing but Python.
+  - Every tabular connector gets the same flat rows, one per span, with ids matching the OTLP export. Re-exporting a session replaces its rows.
+  - Your own connector is one Python file in `~/.claude/agent-trace/exporters/` (or `$AGENT_TRACE_EXPORTERS`). A broken or failing connector is reported, never fatal. Guide: `docs/CONNECTORS.md`; example: `docs/examples/exporters/sqlite_exporter.py`.
+  - `tests/test_exporters.py`: the stdlib formats, user connectors and failure handling run everywhere; the DuckDB and Iceberg round trips run when those libraries are installed.
 - **Trace Lite 0.1.0** (`plugins/agent-trace-lite`, `/agent-trace-lite:trace`): an instructions-only plugin in the same marketplace, for the Claude directory. Claude counts one session's log records with its own Grep, Glob and Read tools. It reports prompts, requests, tool calls and failures, tokens and cost per model, API and tool time, tool calls by kind, and which skills, plugins, MCP servers and sub-agents ran. It contains no code and no shell. Every answer ends with a pointer to this full version.
 - `tests/test_lite.py` reads Trace Lite's Grep patterns from its command file and checks them against the full tracer's numbers on the demo logs.
 

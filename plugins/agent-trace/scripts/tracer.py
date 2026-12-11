@@ -583,6 +583,39 @@ def render_tree(root, stats, turn=None):
     return "\n".join(lines)
 
 
+def export_dir():
+    """Where exports go by default: ~/.claude/agent-trace (next to the logs folder)."""
+    return os.path.join(os.path.dirname(default_root()), "agent-trace")
+
+
+def list_exporters(exporters, warnings):
+    lines = ["Export formats (use --export FORMAT or --export FORMAT=PATH):", ""]
+    for name in sorted(exporters.REGISTRY):
+        e = exporters.REGISTRY[name]()
+        default = e.default_path("SESSIONX", export_dir()).replace("SESSIONX", "<session>")
+        lines.append("  %-8s %s" % (name, e.description))
+        lines.append("  %-8s default: %s" % ("", default))
+    lines += ["", "Add your own: drop a .py file into %s (see docs/CONNECTORS.md)." % exporters.user_dir(export_dir())]
+    lines += warnings
+    return "\n".join(lines) + "\n"
+
+
+def run_exports(exporters, specs, root, stats, prices):
+    """Run each --export; a missing optional library or a failing connector is reported, never fatal."""
+    ctx = exporters.Context(root, stats, prices)
+    notes = []
+    for spec in specs:
+        name, path = exporters.parse_spec(spec)
+        e = exporters.REGISTRY[name]()
+        try:
+            notes.append(e.export(ctx, path or e.default_path(root.name, export_dir())))
+        except exporters.MissingLibrary as m:
+            notes.append("Skipped %s export: it %s." % (name, m))
+        except Exception as x:  # a connector bug must not hide the trace itself
+            notes.append("%s export failed: %s: %s" % (name, type(x).__name__, x))
+    return notes
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Rebuild a span tree of a Claude Code session from local logs.")
     ap.add_argument("--root", default=default_root(), help="logs folder (default ~/.claude/projects)")
@@ -600,6 +633,10 @@ def main(argv=None):
                     help="also write an OpenTelemetry OTLP/JSON trace file (default ~/.claude/agent-trace/<session>.otlp.json)")
     ap.add_argument("--otlp-endpoint", metavar="URL",
                     help="also send the trace to this OTLP/HTTP collector, e.g. http://localhost:4318 (opt-in network use)")
+    ap.add_argument("--export", action="append", default=[], metavar="FORMAT[=PATH]",
+                    help="also export the spans with a connector: otlp, jsonl, csv, duckdb, iceberg or your own "
+                         "(repeatable; see --list-exporters)")
+    ap.add_argument("--list-exporters", action="store_true", help="list the available export formats and exit")
     ap.add_argument("--exit-zero", action="store_true", help=argparse.SUPPRESS)  # used by the slash commands
     args = ap.parse_args(argv)
 
@@ -607,15 +644,27 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
         pass
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling modules, also under `python -I`
+    exporter_warnings = []
+    if args.list_exporters or args.export:
+        import exporters
+        exporter_warnings = exporters.load(export_dir())
+        if args.list_exporters:
+            sys.stdout.write(list_exporters(exporters, exporter_warnings))
+            return 0
+        unknown = [n for n, _ in map(exporters.parse_spec, args.export) if n not in exporters.REGISTRY]
+        if unknown:
+            print("agent-trace: unknown export format %s; available: %s (see --list-exporters)" % (
+                ", ".join(unknown), ", ".join(sorted(exporters.REGISTRY))), file=sys.stderr)
+            return 1
     path = find_session(args.root, args.session, args.cwd)
     if not path:
         where = "id %s" % args.session if args.session else "folder %s" % (args.cwd or os.getcwd())
         print("agent-trace: no session log found for %s under %s" % (where, args.root), file=sys.stderr)
         return 1
     root, stats = build_trace(path, content=args.content)
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # sibling modules, also under `python -I`
-    notes = []
-    if args.html is not None or args.md is not None or args.otlp is not None or args.otlp_endpoint:
+    notes = list(exporter_warnings)
+    if args.html is not None or args.md is not None or args.otlp is not None or args.otlp_endpoint or args.export:
         import rollup
         prices = rollup.load_prices(args.root)
         if args.html is not None:
@@ -642,6 +691,9 @@ def main(argv=None):
                         n, args.otlp_endpoint, status, otlp.trace_id(root.name)))
                 except Exception as e:  # report, don't crash the rest of the output
                     notes.append("Could not send to %s: %s" % (args.otlp_endpoint, e))
+        if args.export:
+            import exporters
+            notes.extend(run_exports(exporters, args.export, root, stats, prices))
     fmt = args.format
     if fmt == "auto":
         fmt = "tree" if args.turn is not None else "summary"
