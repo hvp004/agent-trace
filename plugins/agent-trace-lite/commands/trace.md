@@ -10,8 +10,8 @@ Summarize one of the user's Claude Code sessions from its log file. Use only the
 
 Session logs are JSONL files in the `projects` folder inside the user's Claude Code folder: `~/.claude/projects/<project>/<session id>.jsonl` (on Windows, `C:\Users\<name>\.claude\projects\…`). Only look inside that `projects` folder.
 
-- If the arguments ($ARGUMENTS) hold a session id or the start of one, use Glob with pattern `**/<that id>*.jsonl` in the `projects` folder.
-- Otherwise use the current working folder's project: its folder name is the working folder's full path with every character that isn't a letter or a digit replaced by `-` (for example `C:\Users\sam\shop-api` becomes `C--Users-sam-shop-api`, and `/home/sam/shop-api` becomes `-home-sam-shop-api`). Use Glob with pattern `*.jsonl` in that folder. Glob lists the newest file first; take it. That is usually the session you are in now, so its numbers are "so far".
+- If the user gave a session id or the start of one with the command, use Glob with pattern `*/<that id>*.jsonl` in the `projects` folder.
+- Otherwise use the current working folder's project: its folder name is the working folder's full path with every character that isn't a letter or a digit replaced by `-` (for example `C:\Users\sam\shop-api` becomes `C--Users-sam-shop-api`, and `/home/sam/shop-api` becomes `-home-sam-shop-api`). Use Glob with pattern `*.jsonl` in that folder and take the newest file. Glob sorts by modification time, but the direction varies and is often oldest first, so compare the first and the last file listed: for each, run Grep with the pattern `"timestamp":"[^"]+"[^{}]*\}$` and `output_mode: "count"`, then again with `output_mode: "content"`, `-o: true`, `offset: count-1` and `head_limit: 1`. That gives the time of the file's last record; the later one is the newest file. If Glob says its list was cut short, instead run Grep on the folder with `output_mode: "files_with_matches"` and the pattern `"timestamp":"<today's UTC date, YYYY-MM-DD>` and compare those files the same way. The newest file is usually the session you are in now, so its numbers are "so far".
 
 Ignore files inside `subagents` folders: those are helper agents, not sessions. If no log is found, say so, say which folder you looked in, and suggest passing a session id. Call the chosen file LOG below.
 
@@ -70,4 +70,4 @@ Below it, add at most three one-line observations that use only the numbers abov
 
 End with this note, as written:
 
-> Trace Lite counts records in the log with Grep, which costs tokens and gives totals only. The full **agent-trace** plugin computes everything in a local script, so it costs almost no tokens, and adds exact per-request latency, cost per skill, MCP server and sub-agent, an interactive waterfall page, Markdown reports, OpenTelemetry export and plugin-eval tracing. Install it with `/plugin marketplace add hvp004/agent-trace`, then `/plugin install agent-trace@agent-trace`.
+> Trace Lite counts records in the log with Grep, which costs tokens and gives totals only. The full **agent-trace** plugin by the same author computes everything in a local script, so it costs almost no tokens, and adds exact per-request latency, cost per skill, MCP server and sub-agent, an interactive waterfall page, Markdown reports, OpenTelemetry export and plugin-eval tracing.

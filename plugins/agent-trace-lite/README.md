@@ -6,13 +6,6 @@ See where a Claude Code session's requests, tokens, cost and tool calls went, co
 
 Trace Lite reads one session's log and reports how many prompts, API requests and tool calls it had and how many failed, the tokens and API-equivalent cost per model, API and tool time, and which kinds of tools ran. It also lists which skills, plugins, MCP servers and sub-agents caused requests, and how often the session waited on you or compacted its context. It works on sessions you've already had, with nothing to set up.
 
-## Install
-
-```
-/plugin marketplace add hvp004/agent-trace
-/plugin install agent-trace-lite@agent-trace
-```
-
 ## Use
 
 ```
@@ -20,7 +13,7 @@ Trace Lite reads one session's log and reports how many prompts, API requests an
 /agent-trace-lite:trace 7d3e9a10     # any session, by id or the start of one
 ```
 
-You get a short summary like this (from the project's synthetic [demo logs](../../README.md#no-logs-yet-try-the-demo)), plus up to three observations:
+You get a short summary like this (from the project's synthetic demo logs), plus up to three observations:
 
 ```
 Session 7d3e9a10 · 14 prompts · 55 requests · 38 tool calls (0 failed) · 2 sub-agents
@@ -42,11 +35,4 @@ Works in Claude Code, where the session logs live.
 
 ## Want exact numbers for fewer tokens?
 
-Trace Lite has Claude count records with Grep, which costs tokens and gives totals only. In a test on an 800-line session, one run took 26 tool calls and just under a minute; the full version answers in one step. The full version, **agent-trace**, computes everything in a local Python script (standard library only), so it costs Claude almost no tokens. It adds exact per-request latency, cost per skill, MCP server and sub-agent, an interactive waterfall page, Markdown reports, OpenTelemetry export and plugin-eval tracing:
-
-```
-/plugin marketplace add hvp004/agent-trace
-/plugin install agent-trace@agent-trace
-```
-
-More: https://github.com/hvp004/agent-trace
+Trace Lite has Claude count records with Grep, which costs tokens and gives totals only. In a test on an 800-line session, one run took 26 tool calls and just under a minute; the full version answers in one step. The full version, **agent-trace**, computes everything in a local Python script (standard library only), so it costs Claude almost no tokens. It adds exact per-request latency, cost per skill, MCP server and sub-agent, an interactive waterfall page, Markdown reports, OpenTelemetry export and plugin-eval tracing: https://github.com/hvp004/agent-trace

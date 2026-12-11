@@ -61,8 +61,15 @@ class InstructionsOnly(unittest.TestCase):
         self.assertEqual(entry["source"], "./plugins/agent-trace-lite")
 
     def test_points_to_the_full_version(self):
-        self.assertIn("/plugin install agent-trace@agent-trace", read(COMMAND))
-        self.assertIn("/plugin install agent-trace@agent-trace", read(os.path.join(LITE, "README.md")))
+        self.assertIn("The full **agent-trace** plugin", read(COMMAND))
+        self.assertIn("https://github.com/hvp004/agent-trace", read(os.path.join(LITE, "README.md")))
+
+    def test_no_text_the_directory_refuses(self):
+        # the Claude directory's text check refused 0.1.0 for install commands and an argument variable
+        for path in (COMMAND, os.path.join(LITE, "README.md")):
+            for text in ("/plugin ", "$ARGUMENTS", "README.md"):
+                self.assertNotIn(text, read(path), path)
+        self.assertNotIn("http", read(COMMAND))
 
 
 class PatternsMatchTheTracer(unittest.TestCase):
@@ -111,6 +118,17 @@ class PatternsMatchTheTracer(unittest.TestCase):
             waited = sum(bool(s.attrs.get("claude.waited_on_user")) for s in tools)
             self.assertEqual(lite("Tool calls you approved by hand") + lite("Questions to you"), waited, name)
             self.assertEqual(lite("MCP tools"), sum(1 for s in tools if s.name.startswith("mcp__")), name)
+
+    def test_last_record_time_pattern(self):
+        """The pattern that finds the newest log matches at most once per line, and ends on the log's last time."""
+        rx = re.compile(re.search(r"with the pattern `(\"timestamp.+?\$)`", read(COMMAND)).group(1))
+        for path in self.paths:
+            with open(path, encoding="utf-8") as f:
+                found = [rx.findall(line.rstrip("\n")) for line in f]
+            self.assertTrue(all(len(m) <= 1 for m in found))
+            times = [re.match(r'"timestamp":"([^"]+)', m[0]).group(1) for m in found if m]
+            self.assertTrue(times)
+            self.assertEqual(times[-1], max(times))
 
     def test_cost_record_is_found_and_parses(self):
         for path in self.paths:
