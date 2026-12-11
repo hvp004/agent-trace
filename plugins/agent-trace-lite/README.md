@@ -6,12 +6,25 @@ See where a Claude Code session's requests, tokens, cost and tool calls went, co
 
 Trace Lite reads one session's log and reports how many prompts, API requests and tool calls it had and how many failed, the tokens and API-equivalent cost per model, API and tool time, and which kinds of tools ran. It also lists which skills, plugins, MCP servers and sub-agents caused requests, and how often the session waited on you or compacted its context. It works on sessions you've already had, with nothing to set up.
 
-## Use
+## Examples
 
-```
-/agent-trace-lite:trace              # the newest session in this folder (usually the one you're in)
-/agent-trace-lite:trace 7d3e9a10     # any session, by id or the start of one
-```
+1. **Check the session you're in.** See what it has used so far:
+
+   ```
+   /agent-trace-lite:trace
+   ```
+
+2. **Look at an earlier session.** Pass its id, or the first few characters of it:
+
+   ```
+   /agent-trace-lite:trace 7d3e9a10
+   ```
+
+3. **Ask about the result.** After a summary, ask a follow-up in plain words:
+
+   ```
+   Which model cost the most in that session, and how much of its input was cached?
+   ```
 
 You get a short summary like this (from the project's synthetic demo logs), plus up to three observations:
 
@@ -33,6 +46,6 @@ Waits  approved by hand 1 · compactions 1 · API errors 1
 
 Works in Claude Code, where the session logs live.
 
-## Want exact numbers for fewer tokens?
+## Limits
 
-Trace Lite has Claude count records with Grep, which costs tokens and gives totals only. In a test on an 800-line session, one run took 26 tool calls and just under a minute; the full version answers in one step. The full version, **agent-trace**, computes everything in a local Python script (standard library only), so it costs Claude almost no tokens. It adds exact per-request latency, cost per skill, MCP server and sub-agent, an interactive waterfall page, Markdown reports, OpenTelemetry export and plugin-eval tracing: https://github.com/hvp004/agent-trace
+Claude counts the records with Grep, so a run costs tokens (26 tool calls in a test on an 800-line session) and gives totals only, not per-request timings. The source, and a script-based version with exact timings, are at https://github.com/hvp004/agent-trace

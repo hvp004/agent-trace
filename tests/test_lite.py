@@ -60,8 +60,8 @@ class InstructionsOnly(unittest.TestCase):
         self.assertEqual(entry["version"], manifest["version"])
         self.assertEqual(entry["source"], "./plugins/agent-trace-lite")
 
-    def test_points_to_the_full_version(self):
-        self.assertIn("The full **agent-trace** plugin", read(COMMAND))
+    def test_answers_carry_no_promotion(self):
+        self.assertNotIn("full **agent-trace**", read(COMMAND))
         self.assertIn("https://github.com/hvp004/agent-trace", read(os.path.join(LITE, "README.md")))
 
     def test_no_text_the_directory_refuses(self):
@@ -129,6 +129,8 @@ class PatternsMatchTheTracer(unittest.TestCase):
             times = [re.match(r'"timestamp":"([^"]+)', m[0]).group(1) for m in found if m]
             self.assertTrue(times)
             self.assertEqual(times[-1], max(times))
+        # some records keep text after the time; matching them would pull prompt text into the conversation
+        self.assertIsNone(rx.search('{"type":"queue-operation","timestamp":"2026-12-01T00:00:00Z","sessionId":"a","content":"secret"}'))
 
     def test_cost_record_is_found_and_parses(self):
         for path in self.paths:
