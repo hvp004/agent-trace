@@ -24,14 +24,14 @@
     {
       "name": "agent-trace-lite",
       "source": "./plugins/agent-trace-lite",
-      "description": "See where a Claude Code session's requests, tokens, cost and tool calls went, counted from the logs already on your disk. Instructions only; nothing leaves your machine.",
-      "version": "0.1.2",
+      "description": "See what happened in the conversation you're in: the main steps, which tools ran, what failed and what was redone. Instructions only; it opens no files and saves nothing.",
+      "version": "0.2.0",
       "category": "productivity",
       "keywords": [
         "observability",
-        "tokens",
-        "cost",
         "tracing",
+        "timeline",
+        "tool-calls",
         "instructions-only"
       ]
     }
