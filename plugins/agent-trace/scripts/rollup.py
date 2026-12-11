@@ -5,6 +5,7 @@ Stdlib only. Reads logs, never writes to them, never sends anything over the net
 
 Usage:
   rollup.py [--cwd PATH | --all-projects] [--days N] [--root DIR] [--format text|json] [--top N]
+            [--html [PATH]] [--no-waterfalls]
 
 Cost is API-equivalent: on a subscription plan nothing extra is billed. Prices are not hard-coded. They are
 fitted per model from the `cost-state` records Claude Code writes (session cost and per-model token counts),
@@ -438,6 +439,27 @@ def render_session_summary(root, stats, prices, top=5):
 
 # --- CLI -------------------------------------------------------------------------------------
 
+def write_rollup_page(args, paths, traces, prices, table, total, title, background, unpriced):
+    """Write the rollup page and, unless --no-waterfalls, each session's waterfall in the same folder."""
+    import rollup_html  # sibling modules, imported only when a page is asked for
+    import waterfall_html
+    out = os.path.abspath(os.path.expanduser(args.html or rollup_html.default_path()))
+    folder = os.path.dirname(out)
+    sessions = []
+    for path, (root, stats) in zip(paths, traces):
+        page = None
+        if not args.no_waterfalls:
+            name = "%s.html" % root.name[:8]
+            waterfall_html.write_html(root, stats, prices, os.path.join(folder, name))
+            page = name
+        sessions.append(rollup_html.session_row(root, path, prices, page))
+    sessions.sort(key=lambda s: s["start"] or "", reverse=True)
+    data = rollup_html.build_data(sessions, table, total, title, background, unpriced, args.all_projects)
+    out = rollup_html.write_html(data, out)
+    extra = "" if args.no_waterfalls else " (+ %d session waterfalls next to it)" % len(sessions)
+    return "HTML rollup: %s%s" % (out, extra)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Roll up Claude Code sessions per skill, plugin, MCP server, sub-agent, model and tool.")
     ap.add_argument("--root", default=tracer.default_root(), help="logs folder (default ~/.claude/projects)")
@@ -446,6 +468,11 @@ def main(argv=None):
     ap.add_argument("--days", type=float, default=7, help="only spans from the last N days (default 7; 0 = all)")
     ap.add_argument("--top", type=int, default=10, help="rows per table (default 10; 0 = all)")
     ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--html", nargs="?", const="", metavar="PATH",
+                    help="also write the HTML rollup page (default ~/.claude/agent-trace/rollup.html), "
+                         "plus each session's waterfall next to it, linked from the sessions table")
+    ap.add_argument("--no-waterfalls", action="store_true",
+                    help="with --html: don't write the per-session waterfall pages")
     ap.add_argument("--exit-zero", action="store_true", help=argparse.SUPPRESS)  # used by the slash commands
     args = ap.parse_args(argv)
     try:
@@ -464,12 +491,18 @@ def main(argv=None):
             args.days or "all", args.root), file=sys.stderr)
         return 1
     prices = load_prices(args.root)
-    roots = [tracer.build_trace(p)[0] for p in paths]
+    traces = [tracer.build_trace(p) for p in paths]
+    roots = [t[0] for t in traces]
     groups, total = rollup(roots, prices, cutoff)
     background = background_cost(roots, prices, cutoff)
     table = rows(groups, total, top=args.top or None)
     unpriced = unpriced_models(roots, prices)
     scope = "all projects" if args.all_projects else (args.cwd or os.getcwd())
+    title = "Rollup · %s · %s · %d sessions" % (scope, "last %g days" % args.days if args.days else "all time",
+                                               len(roots))
+    note = None
+    if args.html is not None:
+        note = write_rollup_page(args, paths, traces, prices, table, total, title, background, unpriced)
     if args.format == "json":
         json.dump({"scope": scope, "days": args.days, "sessions": len(roots), "requests": total.requests,
                    "tokens_in": total.tin, "tokens_out": total.tout, "cost_usd": round(total.cost, 4),
@@ -479,9 +512,9 @@ def main(argv=None):
                    "rollups": table}, sys.stdout, ensure_ascii=False)
         sys.stdout.write("\n")
     else:
-        title = "Rollup · %s · %s · %d sessions" % (scope, "last %g days" % args.days if args.days else "all time",
-                                                   len(roots))
         sys.stdout.write(render_rollup(table, total, title, unpriced, background) + "\n")
+    if note:  # keep JSON on stdout parseable
+        (sys.stderr if args.format == "json" else sys.stdout).write(note + "\n")
     return 0
 
 

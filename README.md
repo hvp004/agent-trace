@@ -185,6 +185,7 @@ Case shout-bye (with 2 runs / without 2 runs)
 /agent-trace:trace --list-exporters       # every connector, with its default location
 /agent-trace:rollup                       # this folder, last 7 days
 /agent-trace:rollup --days 30 --all-projects --top 0
+/agent-trace:rollup --html                # + the rollup page (~/.claude/agent-trace/rollup.html) and every session's waterfall
 /agent-trace:eval-trace eval.json --cleanup                # after: claude plugin eval <plugin> --keep-temp --json eval.json
 ```
 
@@ -302,6 +303,8 @@ Prices aren't hard-coded. Claude Code writes `cost-state` records that hold a se
 ### Rollups
 
 `/agent-trace:rollup` groups every span in range by skill, plugin, MCP server, sub-agent, model and tool. Each row shows calls, p50 / p95 latency, tokens in and out, cost, cost share and errors. The headline line names the costliest skill.
+
+With `--html` it also writes a rollup page: every session in range, newest first, with its id and name, start time, duration, turns, requests, tool calls and failures, sub-agents, tokens and cost. Click a column to sort or type to filter. Each session id links to that session's waterfall, written next to the page (`--no-waterfalls` skips them). Below the sessions come the same tables as the text rollup, each with a cost-share bar. A session row covers the whole session, while the totals and tables count only activity inside the range.
 
 - **Skills** come from `attributionSkill`, not from `Skill` tool calls. Slash-command plugin skills never appear as tool calls, but they do set the attribution. Requests with no skill active roll up as `(no skill)`.
 - **MCP servers** combine two sources. Calls, latency and errors come from `mcp__server__tool` tool spans. Tokens and cost come from requests that ran *after* that server's results (`attributionMcpServer`). The two spellings of a server name (`claude.ai Gmail` and `claude_ai_Gmail`) map to one row.

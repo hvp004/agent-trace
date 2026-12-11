@@ -14,6 +14,8 @@
 
 - **Session names.** The terminal summary, the waterfall page (header and browser tab), the Markdown report and `--format json` show the session's name in brackets after its id, e.g. `Session 084b8995 (Fix the login bug)`: your `/rename` title, else the one Claude Code generated. The OpenTelemetry export leaves it out.
 
+- **Rollup page.** `/agent-trace:rollup --html` writes `~/.claude/agent-trace/rollup.html`: a sortable, filterable table of every session in range (id and name, start, duration, turns, requests, tool calls and failures, sub-agents, tokens, cost), each linking to its waterfall page written next to it, then the skill, plugin, MCP server, sub-agent, model and tool tables with cost-share bars. Dark by default with a light toggle, offline, one file plus the waterfalls. `--no-waterfalls` writes only the rollup page.
+
 ### Changed
 - The demo logs are written the way Claude Code writes its own: same field order, compact JSON, LF line endings. Their cost records also carry API, tool and session time. Every number from the full tracer is unchanged.
 
