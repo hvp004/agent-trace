@@ -11,6 +11,10 @@
 ### Changed
 - The demo logs are written the way Claude Code writes its own: same field order, compact JSON, LF line endings. Their cost records also carry API, tool and session time. Every number from the full tracer is unchanged.
 
+### Fixed
+- **Trace Lite 0.1.1**: picks the newest session. It assumed Glob lists the newest file first, but Glob can list the oldest first, so the default report could be about the wrong session. It now compares the times of the logs' last records.
+- Trace Lite 0.1.1 also drops text the Claude directory's automatic check refused in 0.1.0: install commands, the argument variable and a link to another README. Its counts are unchanged.
+
 ## 0.2.0 — 2026-12-05
 
 Markdown reports, a README built around what to type, and clear help when Python is missing.
