@@ -1,51 +1,57 @@
-![Trace Lite icon](.claude-plugin/icon.png)
-
 # Trace Lite
 
-See where a Claude Code session's requests, tokens, cost and tool calls went, counted from the log already on your disk.
+See what happened in the conversation you're in: the main steps, which tools ran, what failed and what was redone.
 
-Trace Lite reads one session's log and reports how many prompts, API requests and tool calls it had and how many failed, the tokens and API-equivalent cost per model, API and tool time, and which kinds of tools ran. It also lists which skills, plugins, MCP servers and sub-agents caused requests, and how often the session waited on you or compacted its context. It works on sessions you've already had, with nothing to set up.
+Long sessions are hard to look back on. Trace Lite has Claude go over the current conversation and lay it out as a short trace: the steps in order, how each one ended, and about how many tool calls of each kind it took.
 
 ## Examples
 
-1. **Check the session you're in.** See what it has used so far:
+1. **Partway through a long session.** See what has been done so far and what is still open:
 
    ```
    /agent-trace-lite:trace
    ```
 
-2. **Look at an earlier session.** Pass its id, or the first few characters of it:
+2. **After something went wrong.** Run the same command, then ask about one step:
 
    ```
-   /agent-trace-lite:trace 7d3e9a10
+   Why did step 3 need a retry?
    ```
 
-3. **Ask about the result.** After a summary, ask a follow-up in plain words:
+3. **At the end of a session.** Run it once more, then turn it into a handover note:
 
    ```
-   Which model cost the most in that session, and how much of its input was cached?
+   Turn that into a five-line summary for a teammate, with what is still open first.
    ```
 
-You get a short summary like this (from the project's synthetic demo logs), plus up to three observations:
+You get something like this (an invented example), plus up to three observations:
 
 ```
-Session 7d3e9a10 · 14 prompts · 55 requests · 38 tool calls (0 failed) · 2 sub-agents
-Cost   $2.74 API-equivalent · API time 6m 42s · tool time 3m 36s · session open 1h 41m
-Models claude-opus-5-5: 3.4M in (3.2M cached) / 38k out · claude-haiku-5-5: 37k in (7.9k cached) / 3.1k out
-Tools  shell 11 · read 7 · edit 7 · search 8 · web 0 · sub-agents 2 · MCP 2 · questions 1
-Caused by  skills: pdf, dataviz · MCP servers: weather · sub-agents: web-fetch (claude-haiku-5-5) ×2
-Waits  approved by hand 1 · compactions 1 · API errors 1
+This conversation · 6 prompts · about 30 tool calls (3 failed)
+Tools  shell 9 · read 8 · edit 7 · search 5 · questions 1
+Used   skills: pdf
 ```
+
+| # | Step | Mostly used | Result |
+|---|---|---|---|
+| 1 | Found where invoices are parsed | search, read | done |
+| 2 | Fixed the date format | edit, shell | done after a retry: a test expected the old format |
+| 3 | Added a summary page to the report | edit | changed by you: totals moved to the top |
+| 4 | Update the docs | none yet | still open |
 
 ## What it reads, writes and sends
 
-- **Instructions only.** Trace Lite contains no code. Claude uses its own Glob, Grep and Read tools.
-- **Reads** one session log in `~/.claude/projects/`, counting matches rather than loading the log, plus its sub-agents' small `.meta.json` files. It never quotes your prompts or file contents.
+- **Instructions only.** Trace Lite contains no code.
+- **Reads** only the conversation you run it in. It opens no files and no earlier conversations.
 - **Writes** nothing.
-- **Sends** nothing anywhere. The counts become part of your Claude conversation, like anything else you ask Claude.
-
-Works in Claude Code, where the session logs live.
+- **Sends** nothing anywhere else. The trace is part of your Claude conversation, like anything else you ask Claude.
 
 ## Limits
 
-Claude counts the records with Grep, so a run costs tokens (26 tool calls in a test on an 800-line session) and gives totals only, not per-request timings. The source, and a script-based version with exact timings, are at https://github.com/hvp004/agent-trace
+- The counts are Claude's own reading of the conversation, so treat them as approximate.
+- It can't show tokens, cost or timings, because Claude can't see them in the conversation.
+- In a very long session, Claude may have only a summary of the early part, and the counts then cover only what came after it.
+
+If a step is missing, name it and ask Claude to add it.
+
+Source, issues, and a fuller version with exact tokens, cost and timings: https://github.com/hvp004/agent-trace

@@ -40,7 +40,7 @@ TAIL = ("cwd", "sessionId", "version")
 
 def line(r):
     """One log line, laid out like Claude Code's own: same field order, compact JSON, UTF-8.
-    The full tracer parses JSON and doesn't care; Trace Lite matches raw text, so the layout matters to it."""
+    The tracer parses JSON and doesn't depend on the layout; matching it keeps the demo logs realistic."""
     kind = r.get("type")
     if kind in ("user", "system") or (kind == "assistant" and "isApiErrorMessage" in r):
         lead = ["parentUuid", "isSidechain", "type", "subtype", "message"]
